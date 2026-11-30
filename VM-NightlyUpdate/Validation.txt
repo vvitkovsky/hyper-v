@@ -1,3 +1,31 @@
+Basic-session desktop helpers (vm-use) - 2026-11-30.
+
+- Created Windows 11 Test Console from the Windows 11 Template clean
+  checkpoint. Signed in on the basic console. No guest software installed.
+- A temporary interactive window received left/right/middle clicks, a
+  double-click, wheel +120, and a drag through eight positions with release
+  at the intended endpoint. Out-of-bounds input was rejected.
+- Native 1280x800 PNGs matched the test colors and exact window edge. This
+  host prefixes its RGB565 frames with a four-byte big-endian length.
+- Recorded the interaction concurrently using the default background job.
+  ffprobe reported H.264, 800x500, 8 fps, 96 frames and 12.000 seconds.
+  Independent decoding found the blue, green, purple and orange UI states
+  in order. Removed the temporary guest task and test files after the run.
+- Host-only Windows PowerShell 5.1 checks covered RGB565 row padding,
+  orientation, PNG colors and a two-second H.264 sample. One clean Windows
+  11 guest was tested. Server and DVMS guests were not exercised.
+
+Hidden host console for vm-use - 2026-11-30.
+
+- Host-only wrapper check under Windows PowerShell 5.1. The test verified
+  RunAs and Hidden at launch, then ran the real child without elevation.
+  The child reported no visible console. Normal output and a warning reached
+  the caller and log, and exit codes 0 and 17 reached the caller.
+- The skill passed quick_validate.py.
+- Live host check: Show-VMs.ps1 ran through the wrapper with real UAC
+  approval, listed two templates and two test VMs, and returned exit 0.
+  The user observed no separate PowerShell window after approving UAC.
+
 One-call creation, DVMS v10 and the VMS account (vm-use skill) - 2026-11-23.
 
 - New-TestVM.ps1 checks, names, creates, starts, signs in and arms parking in

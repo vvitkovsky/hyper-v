@@ -11,11 +11,9 @@ with a `SKILL.md`. This list is their index. When a task matches a skill, or
 the user names one (`vm-use`, `/vm-use`, `$vm-use`), read its `SKILL.md`
 completely and follow it before doing anything else.
 
-- [`vm-use`](.agents/skills/vm-use/SKILL.md): create a test VM (clean, DVMS
-  v9 or DVMS v10) from any template VM, work inside one, park it when it is
-  not used, reset it to its checkpoint, or delete it. Use it for every such
-  request instead of
-  calling the scripts or Hyper-V directly.
+- [`vm-use`](.agents/skills/vm-use/SKILL.md) is the entry point in every
+  session that involves a Hyper-V test VM, including read-only inventory and
+  work on an existing VM. Use its wrapper for all VM operations.
 
 A new skill needs its folder under `.agents/skills/` and one line here;
 nothing is copied anywhere else.

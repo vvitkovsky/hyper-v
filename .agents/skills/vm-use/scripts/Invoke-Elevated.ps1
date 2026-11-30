@@ -10,8 +10,8 @@ scripts elevate themselves, but into a separate window whose output the caller
 cannot read. This wrapper keeps the output:
 
 - In an elevated session it runs the script directly.
-- Otherwise it starts it elevated, which shows one UAC prompt that the user
-  must approve, and repeats what the script prints while it runs.
+- Otherwise Windows prompts for elevation. After approval, the child runs
+  with its console hidden and the wrapper streams its output from the log.
 
 Either way every line is also appended to a log file, whose path is the first
 line printed. The script runs with -NonInteractive, so a question it would ask
@@ -117,12 +117,12 @@ if ($isAdmin) {
 }
 
 Write-Output 'This session is not elevated: waiting for the user to approve the UAC prompt...'
-try { $process=Start-Process -FilePath $powershell -Verb RunAs -PassThru -ArgumentList $processArguments }
+try { $process=Start-Process -FilePath $powershell -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList $processArguments }
 catch {
     Write-Output "NOT STARTED: elevation was declined or timed out, so nothing ran. $($_.Exception.Message)"
     exit 1223
 }
-# Repeat the log here while the elevated window runs.
+# Stream the log while the elevated process runs.
 $stream=[IO.FileStream]::new($LogPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
 $reader=[IO.StreamReader]::new($stream,[Text.Encoding]::UTF8)
 $pending=''

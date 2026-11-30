@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 . 'A:\src\hyper-v\.agents\skills\vm-use\scripts\VM-Use.ps1'
 $vm = Get-VMUseVM 'Windows 11 Test'                 # exactly one VM with this name
 $vm = Start-VMUseVM -VM $vm                         # starts or resumes it, arms parking
-$cred = Get-VMUseCredential -VM $vm                 # waits for Windows, then signs in
+$cred = Get-VMUseCredential -VM $vm                 # authenticates for PowerShell Direct
 
 Invoke-Command -VMId $vm.Id -Credential $cred -ScriptBlock { Get-Service 'VMS*' }
 
@@ -19,9 +19,11 @@ Copy-Item -FromSession $session -Path 'C:\ProgramData\<app>\Logs\*' -Destination
 Remove-PSSession $session
 ```
 
-- Begin every script with `Start-VMUseVM`, whatever state the VM is in. It
+- For guest work, begin with `Start-VMUseVM`, whatever state the VM is in. It
   starts the VM from Off, resumes it when it is parked or paused, marks it as
   in use for as long as the script runs, and arms the parking countdown.
+  When the user wants this VM kept running, add `-NoPark` to that call in
+  every subsequent guest script until the user releases it.
 - Address the VM by `$vm.Id` after resolving it, never by name again.
 - With `$ErrorActionPreference = 'Stop'` a failing step ends the script and
   the wrapper returns exit code 1.
@@ -52,10 +54,17 @@ someone watching in Hyper-V's basic session), sign in on the console first:
 $user = Connect-VMUseConsole -VM $vm -Credential $cred
 ```
 
-It selects the credential's account on the sign-in screen, types the password
-on the VM's virtual keyboard and returns the signed-in user; when someone is
-already signed in it returns at once. `New-TestVM.ps1` does this for a VM it
-creates.
+By default, `New-TestVM.ps1` already calls this helper using the saved
+Windows credential for the source template. It signs in on the desktop shown
+by Hyper-V's basic session, even when no VMConnect window is open on the host.
+For an existing VM, use the startup and credential steps above, then call
+`Connect-VMUseConsole` with that VM and credential.
+
+The helper returns the console user. If Windows already reports a user, it
+returns immediately, including when the desktop is locked. Before sending
+input, verify the intended account, an unlocked desktop and the focused
+window. Use [Desktop helpers](desktop.md) for screenshots, mouse input and
+on-demand video. Use `Send-VMUseKey` for shortcuts and `Send-VMUseText` for text.
 
 If the account has never signed in on the template's console, Windows shows
 its privacy settings page first: leave it for the user, never answer it, and
@@ -117,8 +126,8 @@ running. Parking needs no agent session: a one-time scheduled task per VM
   (`-ParkAfterMinutes`). While a script that called `Start-VMUseVM` is still
   running when that time comes, parking is postponed by the same interval, so
   a long installation is never interrupted.
-- So a VM is parked at most 10 minutes after the last script that used it
-  ended. For a full 10 minutes from the end of your work, finish the script
+- With the default interval, parking is due within 10 minutes after the last
+  script ends. For a full 10 minutes from the end of your work, finish the script
   with `Register-VMUsePark -VM $vm`, which restarts the countdown.
 - `Park-TestVM.ps1` parks a VM at once, schedules parking (`AfterMinutes`) or
   cancels it (`Cancel=$true`); `ShutDown=$true` shuts Windows down instead of
@@ -131,9 +140,8 @@ running. Parking needs no agent session: a one-time scheduled task per VM
 - When the user wants a VM kept running, for example for manual testing, use
   `Start-VMUseVM -VM $vm -NoPark` or cancel the parking, and say so. Do not
   re-arm it for that VM until the user says the VM is no longer needed.
-- Leave the VM running when your work in it is done, with parking armed, and
-  tell the user its state, when it will be parked and that using it again
-  resumes it. The overview shows `Saved (parked)` and pending parking times; a
+- Report the final state and parking time, or that parking was cancelled.
+  After ordinary guest work leave the VM running with parking armed. The overview shows `Saved (parked)` and pending parking times; a
   scheduled parking writes a line to `Park.log` in the VM's folder.
 - A parked VM has a saved state. Restoring a checkpoint and deleting the VM
   both discard it. Templates are never parked.

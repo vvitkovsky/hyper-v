@@ -1,4 +1,42 @@
-# Creating a VM with the underlying scripts
+# Creating a test VM
+
+Run `New-TestVM.ps1` through the wrapper. By default it creates a clean
+Windows VM, starts it, signs in on the console and arms parking. It selects
+`Windows 11 Template` if available, or the only template on the host.
+Supply `TemplateName` to choose another. Once the VM is running, the host's
+[desktop helpers](desktop.md) can capture and control its basic session.
+
+```powershell
+.\.agents\skills\vm-use\scripts\Invoke-Elevated.ps1 -ScriptPath .\.agents\skills\vm-use\scripts\New-TestVM.ps1 -Parameters @{
+    Kind         = 'Clean'
+    TemplateName = 'Windows Server 2025 Template'
+    Ticket       = 'MS-10361'
+}
+```
+
+- Include `Ticket` for ticket work. The example produces
+  `Windows Server 2025 Test MS-10361` and computer name `WS2025-MS10361`.
+  The default folder is `A:\VMs\<VM name>`.
+- For a requested DVMS copy, `DVMS9` selects the newest `release-v9.*`
+  build with an installer and `DVMS10` selects `main`. The build is part
+  of the VM name. The initial checkpoint predates installation.
+- `Plan=$true` checks inputs and prints the proposed settings. Override
+  `Name`, `ComputerName`, `Destination`, `Version`, `Installer` or
+  `LicensePath` when needed. `NoSignIn=$true` skips console sign-in.
+  `NoStart=$true` leaves a clean copy off or a DVMS copy running, with
+  parking unarmed in either case.
+- Create one copy at a time from a ready template, between its maintenance
+  runs. If the VM already exists, ask whether to use it. The wrapper reports
+  other preflight failures such as an existing folder or insufficient space.
+- On exit 0, report `TEST VM READY` and the actual state printed by the
+  script. For DVMS include installed products, the MAC address and any
+  `Services not running` warning reported by the installer. If Windows
+  shows a privacy setup page, leave it for the user. See [console sign-in](use.md).
+- On exit 1 (`NEW VM FAILED`), report the reason and any files or VM left
+  by the creation script. Exit 2 (`VM CREATED, BUT NOT READY`) means the
+  copy exists and post-creation setup failed.
+
+## Underlying creation scripts
 
 Read this when `New-TestVM.ps1` does not cover what is wanted, or to understand
 a failure of the script it ran. `New-TestVM.ps1` calls these scripts with the
@@ -38,9 +76,6 @@ describe each step and every parameter.
   overview, plus for DVMS the installer and 10 GB, and for DVMS v10 about
   15 GB plus twice the microservice installers. The DVMS scripts check this
   themselves; `Create-VM.ps1` does not.
-
-Create one VM at a time from a template: copying holds the template's
-maintenance lock.
 
 ## Clean VM
 

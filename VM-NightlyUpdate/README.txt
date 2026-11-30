@@ -60,7 +60,12 @@ export anything. Working VMs are independent and are not updated by a
 template's task. Changes to a template affect copies created afterward, not
 existing copies.
 
-To create a VM, run Create-VM.cmd. It prompts for the template, name,
+For agent sessions use the vm-use skill from the repository root. Its wrapper
+streams output to the caller and hides the elevated PowerShell console after
+UAC approval. Every new copy can use the host-side basic-session screenshot,
+mouse and recording helpers in .agents/skills/vm-use/references/desktop.md.
+
+To create a VM interactively, run Create-VM.cmd. It prompts for the template, name,
 destination and Windows computer name:
   Templates (VMs with "Template" in the name, or updated nightly by VM-NightlyUpdate):
     1. Windows 10 Template              no nightly updates or saved credential - run Install.cmd for it

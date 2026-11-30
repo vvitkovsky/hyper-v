@@ -78,7 +78,8 @@ All launchers elevate themselves and use Windows PowerShell 5.1.
 
 AI agents create, use and delete these VMs with the `vm-use` skill in
 [`.agents/skills/vm-use`](.agents/skills/vm-use/SKILL.md), which runs the same
-scripts without their questions. [`AGENTS.md`](AGENTS.md), which `CLAUDE.md`
+scripts non-interactively. When elevation is needed, Windows shows the UAC
+prompt and the wrapper streams output here with the child console hidden. [`AGENTS.md`](AGENTS.md), which `CLAUDE.md`
 imports, lists the skills for every agent working in this repository.
 
 Its `scripts/New-TestVM.ps1` creates a VM in one elevated run: it checks the
@@ -86,6 +87,10 @@ template, name, folder and space, works out the names (with a Jira ticket key
 when given) and, for DVMS, the build, installer and license, runs the matching
 creation script, then starts the VM, signs in on its console and arms parking.
 `-Plan` prints what it would create and changes nothing.
+
+For every running test VM the skill provides [basic-session desktop helpers](.agents/skills/vm-use/references/desktop.md)
+for native PNG screenshots, mouse input and on-demand MP4 recording. The tools
+run on the host. Recording uses the host's ffmpeg executable.
 
 The skill also parks a test VM that has not been used for 10 minutes: a
 one-time scheduled task (`VMUsePark-<VM ID>`, running as SYSTEM) saves its
