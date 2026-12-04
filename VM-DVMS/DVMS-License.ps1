@@ -7,22 +7,44 @@
 $script:DsigNamespace='http://www.w3.org/2000/09/xmldsig#'
 
 function Get-DVMSLicenseKeys {
-    # Reads the signing key pair from the legacy repository's committed history,
-    # so local edits or another checked-out branch's working tree do not matter.
+    # Reads the signing key pair from a branch of the legacy repository in Azure
+    # DevOps, so no local checkout is needed and a stale or switched one does
+    # not matter. Signs in with the Azure CLI account (az login); the token and
+    # the keys are never written out.
     param(
-        [Parameter(Mandatory=$true)][string]$Repository,
-        [string]$Revision='HEAD'
+        [string]$RepositoryUrl='https://mirasys.visualstudio.com/ADV/_git/legacy',
+        [string]$Branch='main'
     )
-    if (-not (Test-Path -LiteralPath (Join-Path $Repository '.git'))) { throw "Legacy repository not found: $Repository" }
+    if ($RepositoryUrl -notmatch '^(https://.+)/([^/]+)/_git/([^/?#]+)/?$') { throw "Not an Azure DevOps repository URL (https://<organization>/<project>/_git/<repository>): $RepositoryUrl" }
+    $items="$($Matches[1])/$($Matches[2])/_apis/git/repositories/$($Matches[3])/items"
+    if (-not (Get-Command az -ErrorAction SilentlyContinue)) { throw 'The Azure CLI (az) is not installed; the license keys are read from Azure DevOps with its sign-in.' }
+    # Windows PowerShell turns a native command's stderr into errors; az writes
+    # warnings there, so they are collected instead of stopping the script.
+    $ErrorActionPreference='Continue'
+    $output=@(& az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv 2>&1)
+    $azExit=$LASTEXITCODE
+    $ErrorActionPreference='Stop'
+    $token=@($output | Where-Object { $_ -is [string] -and $_.Trim() }) | Select-Object -Last 1
+    if ($azExit -ne 0 -or -not $token) {
+        $message=(@($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) -join ' ').Trim()
+        throw "Azure CLI gave no Azure DevOps token (exit $azExit). Sign in with 'az login' as this Windows user and run again. $message"
+    }
+    [Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $headers=@{Authorization="Bearer $($token.Trim())";Accept='application/json'}
     $read={
         param($Path)
-        $text=& git -C $Repository show "${Revision}:$Path" 2>&1
-        if ($LASTEXITCODE -ne 0) { throw "git show ${Revision}:$Path failed in ${Repository}: $text" }
-        ($text -join "`n")
+        $uri="${items}?path=$([uri]::EscapeDataString('/'+$Path))&versionDescriptor.versionType=branch&versionDescriptor.version=$([uri]::EscapeDataString($Branch))&includeContent=true&api-version=7.1"
+        try { $item=Invoke-RestMethod -Uri $uri -Headers $headers -UseBasicParsing }
+        catch { throw "Reading $Path from $RepositoryUrl (branch $Branch) failed: $($_.Exception.Message)" }
+        if ($item -isnot [psobject] -or -not $item.content) { throw "Azure DevOps returned no content for $Path from $RepositoryUrl (branch $Branch); is the sign-in allowed to read that repository?" }
+        $item
     }
+    $public=& $read 'Mirasys/Tools/DVMSLicense/LicenseDecoder/PublicKey.xml'
+    $private=& $read 'Mirasys/Tools/DVMSLicense/LicenseEncoder/PrivateKey.xml'
     [pscustomobject]@{
-        PublicKey=& $read 'Mirasys/Tools/DVMSLicense/LicenseDecoder/PublicKey.xml'
-        PrivateKey=& $read 'Mirasys/Tools/DVMSLicense/LicenseEncoder/PrivateKey.xml'
+        PublicKey=[string]$public.content
+        PrivateKey=[string]$private.content
+        Source="$RepositoryUrl, branch $Branch at $(([string]$private.commitId).Substring(0,[Math]::Min(9,([string]$private.commitId).Length)))"
     }
 }
 

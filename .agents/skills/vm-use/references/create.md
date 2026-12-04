@@ -74,7 +74,7 @@ describe each step and every parameter.
   template's nightly task refreshes, normally `clean`.
 - **Free space:** the destination drive needs the template's size from the
   overview, plus for DVMS the installer and 10 GB, and for DVMS v10 about
-  15 GB plus twice the microservice installers. The DVMS scripts check this
+  15 GB plus twice the product setups (about 6.5 GB). The DVMS scripts check this
   themselves; `Create-VM.ps1` does not.
 
 ## Clean VM
@@ -97,31 +97,40 @@ These checks need no elevation:
 
 ```powershell
 . .\VM-DVMS\DVMS-Build.ps1
+. .\VM-DVMS-v10\DVMS-Setups.ps1
 $root = '\\rdfileserver\builds\DVMS'
-Get-DVMSBuildVersions $root | Sort-Object Updated -Descending       # versions that have an installer
-(Get-DVMSInstallers -BuildRoot $root -Version 'release-v9.10').Name # installers, the default choice first
-Test-Path "$root\main\scripts\install.cmd"                          # required for DVMS v10
+Get-DVMSBuildVersions $root | Sort-Object Updated -Descending       # v9 versions that have an installer
+(Get-DVMSInstallers -BuildRoot $root -Version 'release-v9.10').Name # v9 installers, the default choice first
+Get-DVMSSetupVersions $root                                         # v10 versions that have all four setups
+Get-DVMSSetups -BuildRoot $root -Version main | Select-Object Name,Setup,Bytes  # throws if one is missing
 Test-Path .\VM-DVMS\License.lic
 ```
 
-- **`Version`** (required): a folder name under the build share. For v9 the
-  newest `release-v9.*` folder unless the user names one; for v10 `main`
-  unless the user names another version that has `scripts\install.cmd`.
-- **`Installer`** (required): a file name from `Get-DVMSInstallers`. Take the
-  first, the unbranded full installer (`<version>_DVMS_x64_Full.exe` or
-  `Mirasys-VMS-Complete-<version>.exe`), unless the user asks for a branded or
-  a limited one.
+- **`Version`** (required): for v9 a folder name under the build share, the
+  newest `release-v9.*` folder unless the user names one. For v10 `main`
+  unless the user names another version that `Get-DVMSSetupVersions` lists:
+  a branch folder under each product folder (`VmsMainServer`, `VmsRecorder`,
+  `VmsSystemManager`, `VmsSpotter`).
+- **`Installer`** (required for v9 only): a file name from
+  `Get-DVMSInstallers`. Take the first, the unbranded full installer
+  (`<version>_DVMS_x64_Full.exe` or `Mirasys-VMS-Complete-<version>.exe`),
+  unless the user asks for a branded or a limited one. v10 has no installer
+  choice: it always runs the four product setups.
 - A build is published file by file. When a version's files are only minutes
-  old and the full installer or `scripts\install.cmd` is missing, wait and
+  old and the full installer or one of the v10 setups is missing, wait and
   look again. If it stays missing, tell the user; do not substitute another
-  version or script.
+  version.
 - **`LicensePath`** (required): `VM-DVMS\License.lic` when it exists.
   Otherwise ask the user for the path of a license file and wait; do not
   search for one, and do not create or edit one. The scripts re-sign a copy
   for the new VM; the original is not changed. Never print a license's
   content or copy it into a repository.
-- The license keys are read with `git show` from the legacy repository,
-  `A:\src\legacy` by default (`LegacyRepository`); `git` must be on `PATH`.
+- The license keys are read from the legacy repository in Azure DevOps
+  (`LegacyRepositoryUrl`, branch `LegacyBranch`, default `main`) with the
+  Azure CLI sign-in; no local checkout is used. Before a DVMS creation, check
+  the sign-in without printing the token:
+  `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query expiresOn -o tsv`.
+  If it fails, ask the user to run `az login`; do not sign in for them.
 - Optional: `StorageSizeGB` (default 200, dynamically expanding),
   `InstallTimeoutMinutes`, `InstallerArguments`, `BuildRoot`.
 
@@ -145,13 +154,20 @@ followed by the installed products. A failure prints
 
 ## DVMS v10
 
-The same call with `.\VM-DVMS-v10\New-VM-DVMS-v10.ps1`, `Version = 'main'` and
-`Installer = 'main_DVMS_x64_Full.exe'`. Extra optional parameters:
-`ServicesTimeoutMinutes`, `RecorderProxyInstaller` (a full path),
-`NoRecorderProxy`.
+The same call with `.\VM-DVMS-v10\New-VM-DVMS-v10.ps1` and `Version = 'main'`,
+without `Installer` and `InstallerArguments`. It installs the Main Server,
+Recorder, System Manager and Spotter Desktop setups in that order, silently
+with their defaults; the Recorder records on `D:`. Extra optional parameter:
+`RecordingMode` (`continuous`, the default, or `motion`).
+`InstallTimeoutMinutes` applies to each setup. The script restarts Windows
+when a restart is pending before a setup and runs a setup once more after
+1603 or 0x81F40001; a `Running it once more` warning belongs in the report.
+A run takes about 15 minutes after the template copy. The Recorder Proxy is never
+installed: it is for 9.x recorders and clashes with the V10 Recorder on port
+8280.
 
-Do not use `VM-DVMS\New-VM-DVMS.ps1` for a v10 build: DVMS would be installed
-without the microservices it needs.
+Do not use `VM-DVMS\New-VM-DVMS.ps1` for a v10 build: v10 is installed with
+the product setups, not with the DVMS installer.
 
 Success is exit code 0 and `DVMS v10 VM ready: ...`. Read the lines after it:
 `Services not running: ...` is a warning the user must hear about, not a
@@ -161,7 +177,9 @@ failure of the run.
 
 - Trust the exit code and the final lines, not the absence of errors.
 - For DVMS the VM's folder also holds `License.lic` (the copy bound to this
-  VM) and `Install logs` (`Services` and `RecorderProxy` subfolders for v10).
+  VM) and `Install logs` (for v10 one log per setup, `MainServer.log`,
+  `Recorder.log`, `SystemManager.log` and `Spotter.log`, each with its
+  packages' logs beside it, and `<product>-2.log` for a second run).
   After a failed installation it also holds `Install media.vhdx`, the disk
   with the installers, still attached to the VM and mounted as
   `C:\DVMSSetup\Media`.

@@ -1,3 +1,92 @@
+License keys from Azure DevOps (VM-DVMS, VM-DVMS-v10) - 2026-12-02.
+
+- Get-DVMSLicenseKeys now reads PublicKey.xml and PrivateKey.xml from the
+  legacy repository's main branch in Azure DevOps (items REST API, Azure CLI
+  token) instead of git show HEAD in A:\src\legacy, which followed whatever
+  branch was checked out there. -LegacyRepository is replaced by
+  -LegacyRepositoryUrl and -LegacyBranch in both creation scripts.
+- Before the change, the license code was compared with legacy origin/main
+  8f06e6b16: EncodeLicense.cs, DecodeLicense.cs and the MAC check in
+  LicenseChecker.cs still match DVMS-License.ps1; CompressionExtensions now
+  decompresses through SafeFormatter (MS-10145), which still reads the string
+  payload; v10's Recorder (Mirasys VMS\VmsRecorderService) reads
+  ..\Licenses, the folder New-VM-DVMS-v10 writes to.
+- Checked under Windows PowerShell 5.1 without elevation: the three changed
+  scripts parse; both keys fetched equal the files at origin/main 8f06e6b16;
+  VM-DVMS\License.lic verified with the fetched public key and was re-signed
+  for a test MAC and verified; a missing branch fails with a 404 naming the
+  file and branch; a non-Azure DevOps URL is refused.
+- Live, 2026-12-03: New-TestVM.ps1 -Kind DVMS10 through the wrapper created
+  'Windows 11 Test main' from Windows 11 Template with main (setups built
+  2026-12-03 10:15-10:29), exit 0. The elevated window used the same az
+  sign-in and printed "License keys read from ..., branch main at
+  b2ba7f2e8". The license was bound to MAC 00-15-5D-66-E3-3F (the guest's
+  only adapter) and written to C:\Program Files\Mirasys VMS\Licenses. All four
+  products 10.0.0.0 registered, 34 of 34 VMS* services running, signed in on
+  the console. Main Server took 37 min this time (9 min on 2026-12-01 with
+  Windows Server 2025 Template); no setup was rerun.
+- The license was accepted: VmsRecorderService.log and
+  VmsSystemManagementService.log say "License type: Development license";
+  DVRService.CheckLicense logs "Default license" instead when no valid license
+  loads. No license decoding or protection warnings in the guest's logs.
+- Not checked: the message when az is missing or not signed in, and DVMS v9
+  (New-VM-DVMS.ps1) live; it uses the same Get-DVMSLicenseKeys.
+
+- main no longer publishes scripts\install.cmd. New-VM-DVMS-v10 now installs
+  VmsMainServerSetup.exe, VmsRecorderSetup.exe, VmsSystemManagerSetup.exe and
+  VmsSpotterSetup.exe from <product folder>\<version> instead of the DVMS
+  installer, install.cmd and the recorder proxy. The Recorder Proxy is left
+  out on purpose: legacy's RecorderProxySetup README says it is for 9.x
+  recorders only and clashes with the V10 Recorder on port 8280.
+- Silent command lines, setup media layout and exit codes were taken from the
+  legacy sources at origin/main ed716df73 (Bundle.wxs, CommandLine.wxi,
+  CommandLineSettings.cs, RecorderExtension.cs and the setups' READMEs).
+  RECORDING_MODE is required for a silent Recorder installation; the script
+  passes continuous with STORAGE=manual STORAGE_DISKS=D:.
+- Checked under Windows PowerShell 5.1 without elevation: all three changed
+  scripts parse; against the real share Get-DVMSSetupVersions lists main and
+  Get-DVMSSetups finds 48 files, 6.5 GB, with no build-rotation files, and a
+  missing version fails with the setup's path.
+- New-TestVM.ps1 -Kind DVMS10 -Plan through the wrapper printed the four
+  setups for main; with -Installer it refused, as intended.
+- Live, three runs from Windows Server 2025 Template with main (setups built
+  2026-12-01 03:56-04:12), through New-TestVM.ps1 -Kind DVMS10:
+  1. Main Server returned 1603 after 7 min. Its NATS MSI's SetJetStreams
+     custom action could not connect to nats://127.0.0.1:4222 although
+     nats-server had logged "Server is ready" a second before; the MSI
+     transaction rolled back. The same MSI alone with msiexec passed, and the
+     same bundle run again on that VM passed (33 packages, exit 0). The first
+     run came right after SQL Server Express, PostgreSQL and MongoDB had been
+     installed, with 2.7 GB assigned to the VM. SetJetStreams connects once,
+     without retrying (src-net service-nats, JetStreamsHandler.cs). The
+     script now runs a setup that returns 1603 once more.
+  2. Main Server (10 min) and Recorder passed; System Manager then refused
+     with 0x81F40001: Component Based Servicing RebootPending had appeared
+     after the Recorder setup, which had returned 0 (its MSIs already saw
+     MsiSystemRebootPending=1). The script now restarts Windows before a
+     setup when either registry key the setups check is present, and reruns
+     one that returns 0x81F40001. On that VM, with the script's own functions
+     and install loop: the pending restart was detected, Windows restarted
+     and the key was gone; a forced restart kept the install media disk
+     mounted; System Manager and Spotter Desktop then installed, and all four
+     products were registered.
+  3. Fresh VM on C:\VMs: passed, exit 0, in about 13 min after the template
+     copy (Main Server 9 min, the other three under a minute each; no restart
+     was pending and no setup was rerun). Mirasys VMS Main Server, Recorder,
+     System Manager and Spotter Desktop 10.0.0.0 registered; 33 of 33 VMS*
+     services running; Consul 9500/8500, NATS 4222, OpenFGA 8080, IAM 3000,
+     SSO 3001, reverse proxy 9300, Recorder 5009 and 8280, PostgreSQL and
+     MongoDB listening; the mirasys.local hosts entries, consuls.json with
+     127.0.0.1:9500, the System Manager and Spotter Desktop shortcuts, the
+     license and the Recorder's dvr folder on D: present; https://sso and
+     https://spotter-web.mirasys.local:9300 answered 200; the media disk was
+     gone. Signed in on the console as dvr.
+- Not shown by a real failure: the rerun after 0x81F40001 or 1603 inside the
+  script (run 1's rerun was by hand). Not checked: signing in to System
+  Manager or Spotter, recording from a camera, and Windows 11 Template.
+- The three test VMs were deleted afterwards. A run on A: needs about 70 GB
+  for the VM's folder (with the 200 GB storage disk still mostly empty).
+
 Basic-session desktop helpers (vm-use) - 2026-11-30.
 
 - Created Windows 11 Test Console from the Windows 11 Template clean

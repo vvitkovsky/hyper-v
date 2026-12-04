@@ -30,10 +30,13 @@ Mirasys-VMS-Complete-<version>.exe when a release has no unbranded _DVMS_ build.
 WHAT IT DOES
 1. Checks that the template VM exists and has saved guest credentials (from
    VM-NightlyUpdate\Install.cmd), the build share, the license and free space.
-2. Decodes the license and verifies its signature. The key pair is read with
-   git show HEAD:<path> from the legacy repository (default A:\src\legacy):
+2. Decodes the license and verifies its signature. The key pair is read from
+   the legacy repository in Azure DevOps (-LegacyRepositoryUrl, default
+   https://mirasys.visualstudio.com/ADV/_git/legacy, branch -LegacyBranch,
+   default main) through its REST API, signed in with the Azure CLI:
      Mirasys/Tools/DVMSLicense/LicenseDecoder/PublicKey.xml
      Mirasys/Tools/DVMSLicense/LicenseEncoder/PrivateKey.xml
+   The script prints the commit it read them at. No local checkout is used.
 3. Copies the installer to .cache\<version>\ on the host. A cached copy with the
    same size and time is reused; older builds of that version are replaced.
 4. Copies the template and sets the Windows computer name, exactly as
@@ -63,7 +66,8 @@ WHAT IT DOES
 
 PARAMETERS (all optional; supplying one skips its question)
   -Name, -Destination, -ComputerName, -Version, -Installer (file name),
-  -LicensePath, -TemplateName, -CheckpointName, -BuildRoot, -LegacyRepository,
+  -LicensePath, -TemplateName, -CheckpointName, -BuildRoot, -LegacyRepositoryUrl,
+  -LegacyBranch,
   -InstallerArguments, -InstallTimeoutMinutes (default 120),
   -StorageSizeGB (default 200), -NoPause
 Without -CheckpointName the checkpoint copied is the one the template's nightly
@@ -77,7 +81,9 @@ REQUIREMENTS
 - The template must be off, with exactly one checkpoint of the name its
   nightly task refreshes (clean by default), and installed with
   ..\VM-NightlyUpdate\Install.cmd so that its guest credential is saved.
-- git on PATH and the legacy repository checked out.
+- The Azure CLI (az), signed in with 'az login' as the Windows user who runs
+  the script, with read access to the legacy repository in Azure DevOps. The
+  elevated window uses the same user's sign-in.
 - Free space on the VM drive for a full template copy plus the installer and
   10 GB, and on the cache drive for the installer. The storage disk starts
   small and grows on the VM drive as recordings are written, up to its size.

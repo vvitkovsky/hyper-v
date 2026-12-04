@@ -10,7 +10,7 @@ licensed.
 |---|---|---|
 | [`VM-NightlyUpdate`](VM-NightlyUpdate/README.txt) | Nightly maintenance of the templates, and plain copies of them | `Install.cmd`, `Create-VM.cmd` |
 | [`VM-DVMS`](VM-DVMS/README.txt) | A copy of a template with a DVMS build installed and a license bound to the VM | `New-VM-DVMS.cmd` |
-| [`VM-DVMS-v10`](VM-DVMS-v10/README.txt) | As `VM-DVMS`, for v10 (main) builds, plus the microservices from the build's `scripts\install.cmd` | `New-VM-DVMS-v10.cmd` |
+| [`VM-DVMS-v10`](VM-DVMS-v10/README.txt) | As `VM-DVMS`, for v10 (main) builds, installed with the Main Server, Recorder, System Manager and Spotter Desktop setups | `New-VM-DVMS-v10.cmd` |
 
 Each folder's `README.txt` has the full details, parameters and failure behaviour.
 
@@ -23,7 +23,7 @@ VM-NightlyUpdate nightly tasks ─► a template VM   (Windows 11 Template, Wind
               ▼                                                      ▼
    VM-NightlyUpdate\Create-VM.cmd                         VM-DVMS\New-VM-DVMS.cmd
               │                                  + installer from \\rdfileserver\builds\DVMS\<version>
-              │                                  + License.lic, keys from A:\src\legacy
+              │                                  + License.lic, keys from legacy in Azure DevOps
               ▼                                                      ▼
    test VM: own disks and computer name, Off      test VM: licensed for its MAC, DVMS installed, Running
 ```
@@ -45,16 +45,18 @@ VM-NightlyUpdate nightly tasks ─► a template VM   (Windows 11 Template, Wind
   `Windows 11 Template`); `-TemplateName` skips the question.
 - **DVMS copies** also get a static MAC address and a DVMS license re-signed
   for that address, which is written to `C:\Program Files\DVMS\Licenses` (for
-  v10 also to `C:\Program Files\Mirasys VMS\Licenses`, where v10 reads it)
+  v10 to `C:\Program Files\Mirasys VMS\Licenses`, where v10 reads it)
   before the selected build is installed silently, and a second, dynamically
   expanding disk formatted as `D:` (`Storage`) for recordings. The installer
   reaches the VM on an install media disk that is attached for the
   installation and removed afterwards, so it is never copied into Windows.
-- **DVMS v10 copies** (`VM-DVMS-v10`) also run the build's
-  `scripts\install.cmd` in the VM before the DVMS installer, with the
-  microservice installers it needs on the same install media disk, because
-  the VM cannot reach the build share. After the DVMS installer they install
-  the recorder proxy service from `VmsRecorderProxyService` on the same share.
+- **DVMS v10 copies** (`VM-DVMS-v10`) get no DVMS installer. They run the
+  build's product setups instead, one after another: Main Server (with its
+  databases and services), Recorder (recording continuously on `D:`), System
+  Manager and Spotter Desktop, each from `<product folder>\<version>` on the
+  build share. Every setup goes on the install media disk with the folders of
+  MSIs and installers next to it, because the VM cannot reach the build share.
+  The Recorder Proxy is not installed: it is for 9.x recorders only.
 
 ## Quick start
 
@@ -70,8 +72,9 @@ VM-NightlyUpdate nightly tasks ─► a template VM   (Windows 11 Template, Wind
 3. **A DVMS test VM:** put a license at `VM-DVMS\License.lic` (or give another
    path when asked), run `VM-DVMS\New-VM-DVMS.cmd` and choose the version
    (default `main`) and installer, after the same template and name questions.
-4. **A DVMS v10 test VM with microservices:** run
-   `VM-DVMS-v10\New-VM-DVMS-v10.cmd`. It asks the same questions and uses
+4. **A DVMS v10 test VM:** run
+   `VM-DVMS-v10\New-VM-DVMS-v10.cmd`. It asks the same questions, except for
+   the installer, and uses
    `VM-DVMS\License.lic` unless `VM-DVMS-v10\License.lic` exists.
 
 All launchers elevate themselves and use Windows PowerShell 5.1.
@@ -107,10 +110,11 @@ pending parking.
 - Free space on the VM drive for a full copy of the template (about 65 GB for
   `Windows 11 Template` and 33 GB for `Windows Server 2025 Template`), plus
   the installer and about 10 GB for DVMS copies, and for DVMS v10 copies about
-  15 GB plus twice the microservice installers (about 2.6 GB for main).
-- For `VM-DVMS` and `VM-DVMS-v10`: access to `\\rdfileserver\builds`, `git` on `PATH`, and the
-  legacy repository at `A:\src\legacy` (the license keys are read from it with
-  `git show`).
+  15 GB plus twice the product setups with their media (about 6.5 GB for main).
+- For `VM-DVMS` and `VM-DVMS-v10`: access to `\\rdfileserver\builds`, and the
+  Azure CLI signed in (`az login`) with read access to the legacy repository
+  in Azure DevOps: the license keys are read from its `main` branch through the
+  REST API, so no local checkout is needed.
 
 ## Notes
 
@@ -121,7 +125,7 @@ pending parking.
 - Generated files stay out of git: `VM-NightlyUpdate/.state/` (credentials,
   config, logs), `VM-DVMS/.state/` (the VMS application account for test VMs,
   saved with `VM-DVMS\Set-VMSCredential.cmd`), `VM-DVMS/.cache/` and
-  `VM-DVMS-v10/.cache/` (cached installers) and `License*.lic` in both DVMS
+  `VM-DVMS-v10/.cache/` (cached installers and setups) and `License*.lic` in both DVMS
   folders.
 - Nothing is deleted when a step fails. VMs, files and logs are left for
   inspection.

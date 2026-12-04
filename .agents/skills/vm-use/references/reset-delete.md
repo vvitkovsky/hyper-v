@@ -6,8 +6,9 @@ go for that VM.
 ## Reset to the checkpoint
 
 Restoring throws away everything done in the VM since the checkpoint. **For a
-DVMS VM that includes DVMS itself**, the microservices and the license file in
-the VM, because the checkpoint was taken before they were installed. The
+DVMS VM that includes DVMS itself** (for v10 every product the setups
+installed) and the license file in the VM, because the checkpoint was taken
+before they were installed. The
 license copy in the VM's folder on the host stays valid: the MAC address is
 static.
 

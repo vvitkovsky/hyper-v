@@ -9,7 +9,7 @@
 #   -Plan                      prints what would be created and changes nothing
 #
 # Everything else has a default and can be overridden: -Name, -ComputerName,
-# -Destination, -Version, -Installer, -LicensePath. -NoStart leaves the VM as
+# -Destination, -Version, -Installer (DVMS9 only), -LicensePath. -NoStart leaves the VM as
 # the creation script leaves it; -NoSignIn starts it without the console sign-in.
 # Run through Invoke-Elevated.ps1.
 #
@@ -67,12 +67,17 @@ try {
                 $Version=$latest.Version
             }
         }
-        $installers=@(Get-DVMSInstallers -BuildRoot $BuildRoot -Version $Version)
-        if (-not $installers.Count) { throw "Version '$Version' has no DVMS installer under $BuildRoot. A build may still be publishing; look again later." }
-        if (-not $Installer) { $Installer=$installers[0].Name }
-        elseif (-not @($installers | Where-Object Name -EQ $Installer).Count) { throw "Installer '$Installer' is not in version '$Version'. It has: $(($installers | ForEach-Object Name) -join ', ')." }
-        if ($Kind -eq 'DVMS10' -and -not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $BuildRoot $Version) 'scripts') 'install.cmd') -PathType Leaf)) {
-            throw "Version '$Version' has no scripts\install.cmd under $BuildRoot, which DVMS v10 needs. A build may still be publishing; look again later, or ask the user."
+        if ($Kind -eq 'DVMS10') {
+            # One setup per product, each from its own folder on the share.
+            if ($Installer) { throw 'DVMS10 installs the Main Server, Recorder, System Manager and Spotter Desktop setups of the version; it takes no -Installer.' }
+            . (Join-Path $VMUseRepository 'VM-DVMS-v10\DVMS-Setups.ps1')
+            try { $setups=@(Get-DVMSSetups -BuildRoot $BuildRoot -Version $Version) }
+            catch { throw "Version '$Version' is not complete under $BuildRoot ($($_.Exception.Message)) Look again later, or ask the user." }
+        } else {
+            $installers=@(Get-DVMSInstallers -BuildRoot $BuildRoot -Version $Version)
+            if (-not $installers.Count) { throw "Version '$Version' has no DVMS installer under $BuildRoot. A build may still be publishing; look again later." }
+            if (-not $Installer) { $Installer=$installers[0].Name }
+            elseif (-not @($installers | Where-Object Name -EQ $Installer).Count) { throw "Installer '$Installer' is not in version '$Version'. It has: $(($installers | ForEach-Object Name) -join ', ')." }
         }
         if (-not $LicensePath) { $LicensePath=Join-Path $VMUseRepository 'VM-DVMS\License.lic' }
         if (-not (Test-Path -LiteralPath $LicensePath -PathType Leaf)) { throw "License file not found: $LicensePath. Ask the user for the path of a license file and pass it as -LicensePath." }
@@ -100,7 +105,7 @@ try {
     $neededGB=$template.SizeGB+5
     if ($freeGB -lt $neededGB) { throw ("Drive {0} has {1:N0} GB free; a copy of '{2}' needs about {3:N0} GB." -f $drive,$freeGB,$TemplateName,$neededGB) }
 
-    $kindText=switch ($Kind) { 'Clean' { 'clean Windows, nothing else installed' } 'DVMS9' { "DVMS $Version ($Installer)" } 'DVMS10' { "DVMS v10 $Version ($Installer) with microservices and recorder proxy" } }
+    $kindText=switch ($Kind) { 'Clean' { 'clean Windows, nothing else installed' } 'DVMS9' { "DVMS $Version ($Installer)" } 'DVMS10' { "DVMS v10 $Version ($(($setups | ForEach-Object Name) -join ', '))" } }
     $after=if ($NoStart) { 'left as the creation script leaves it' } elseif ($NoSignIn) { 'started, parking armed' } else { 'started, signed in on the console, parking armed' }
     Write-Host $(if ($Plan) { 'PLAN (nothing is created):' } else { 'Creating:' })
     Write-Host "  VM:            $Name"
@@ -115,7 +120,8 @@ try {
     $parameters=@{TemplateName=$TemplateName;Name=$Name;Destination=$Destination;ComputerName=$ComputerName;NoPause=$true}
     $script=Join-Path $VMUseRepository 'VM-NightlyUpdate\Create-VM.ps1'
     if ($dvms) {
-        $parameters.Version=$Version; $parameters.Installer=$Installer; $parameters.LicensePath=$LicensePath; $parameters.BuildRoot=$BuildRoot
+        $parameters.Version=$Version; $parameters.LicensePath=$LicensePath; $parameters.BuildRoot=$BuildRoot
+        if ($Kind -eq 'DVMS9') { $parameters.Installer=$Installer }
         $script=if ($Kind -eq 'DVMS10') { Join-Path $VMUseRepository 'VM-DVMS-v10\New-VM-DVMS-v10.ps1' } else { Join-Path $VMUseRepository 'VM-DVMS\New-VM-DVMS.ps1' }
     }
     Write-Host ''

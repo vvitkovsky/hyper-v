@@ -15,7 +15,9 @@ param(
     [string]$TemplateName,
     [string]$CheckpointName,
     [string]$BuildRoot = '\\rdfileserver\builds\DVMS',
-    [string]$LegacyRepository = 'A:\src\legacy',
+    # The license signing keys are read from this repository in Azure DevOps.
+    [string]$LegacyRepositoryUrl = 'https://mirasys.visualstudio.com/ADV/_git/legacy',
+    [string]$LegacyBranch = 'main',
     [string]$InstallerArguments = '/i /q /norestart',
     [int]$InstallTimeoutMinutes = 120,
     [ValidateRange(1,65536)][int]$StorageSizeGB = 200,
@@ -83,7 +85,8 @@ try {
         $LicensePath=if ($entered) { $entered } else { $default }
     }
     if (-not (Test-Path -LiteralPath $LicensePath -PathType Leaf)) { throw "License file not found: $LicensePath" }
-    $keys=Get-DVMSLicenseKeys -Repository $LegacyRepository
+    $keys=Get-DVMSLicenseKeys -RepositoryUrl $LegacyRepositoryUrl -Branch $LegacyBranch
+    Write-Host "License keys read from $($keys.Source)."
     $license=Read-DVMSLicense -Path $LicensePath -PublicKey $keys.PublicKey
     if (-not $license.Macs.Count) { throw 'The license has no MAC protection entry to bind to the new VM.' }
 

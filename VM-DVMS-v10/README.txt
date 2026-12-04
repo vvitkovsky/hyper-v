@@ -1,96 +1,94 @@
 DVMS v10 test VM (main branch) from a maintained template
 
-Run New-VM-DVMS-v10.cmd and approve administrator elevation. It does everything
-..\VM-DVMS\New-VM-DVMS.cmd does, but before the DVMS installer runs it installs
-the microservices that v10 builds need (NATS, Consul, PostgreSQL, MongoDB,
-OpenFGA, IAM, SSO, reverse proxy, observability and the VMS services) with the
-build's own install script:
-  \\rdfileserver\builds\DVMS\<version>\scripts\install.cmd
-and after it installs the recorder proxy service from:
-  \\rdfileserver\builds\DVMS\VmsRecorderProxyService\<branch>\
+Run New-VM-DVMS-v10.cmd and approve administrator elevation. It prepares the VM
+as ..\VM-DVMS\New-VM-DVMS.cmd does, but instead of one DVMS installer it runs
+the product setups of a v10 build, silently and in this order:
+  Main Server      \\rdfileserver\builds\DVMS\VmsMainServer\<version>\VmsMainServerSetup.exe
+  Recorder         \\rdfileserver\builds\DVMS\VmsRecorder\<version>\VmsRecorderSetup.exe
+  System Manager   \\rdfileserver\builds\DVMS\VmsSystemManager\<version>\VmsSystemManagerSetup.exe
+  Spotter Desktop  \\rdfileserver\builds\DVMS\VmsSpotter\<version>\VmsSpotterSetup.exe
+The Main Server setup installs the .NET runtimes, PostgreSQL, MongoDB, SQL
+Server Express with Management Studio, System Management and the VMS services
+(NATS, Consul, IAM, SSO, reverse proxy, observability and the others) from the
+folders next to its exe. The Recorder setup installs the Recorder and Watchdog
+and uses the SQL Server Express instance the Main Server setup installed. The
+Recorder Proxy is not installed: it is only for 9.x recorders and must not run
+on a V10 Recorder's PC, where both would need port 8280.
 
 All questions come first, so the slow steps then run unattended:
   Template to copy [1]:           (as in ..\VM-DVMS\README.txt)
   New VM name [Windows 11 Test]:
   Destination [A:\VMs\<chosen name>]:
   Windows computer name [WIN11-Test]:
-  DVMS version [<number of main>]: (numbered; only versions that have
-                                   scripts\install.cmd are listed)
-  Installer [1]:                  (only when the version has several installers)
+  DVMS version [<number of main>]: (numbered; only versions that have all four
+                                   setups are listed)
   License file [<this folder>\License.lic]:
 Press Enter to accept each default. When there is no License.lic in this folder,
 the default is ..\VM-DVMS\License.lic.
 
 WHAT IT DOES
-1. Steps 1-7 of ..\VM-DVMS\README.txt: checks, license decode, installer cache,
-   template copy and rename with the D: storage disk, static MAC, license
-   re-signed for it and written into the VM. v10 installs into
-   C:\Program Files\Mirasys VMS and reads its license only from the Licenses
-   folder there; builds from before that change use C:\Program Files\DVMS. The
-   license is written to both, so either kind of build finds it. The DVMS
-   installer is
-   cached in ..\VM-DVMS\.cache\<version>\, shared with New-VM-DVMS.cmd.
-2. Before the VM is created, reads install.cmd on the host and resolves every
-   share path it copies from (set MSI_SOURCE=\\rdfileserver\...,
-   set EXE_SOURCE=...). A *_SOURCE value that is not a share path stops the run.
-   The VM cannot reach
-   the share, so each file is cached on the host under
-   .cache\services\<server>\<share>\<path> (reused while size and time match)
-   and put on the install media disk (see ..\VM-DVMS\README.txt, step 8) as
-   Sources\<server>\<share>\<path>. That one disk also carries the DVMS
-   installer, install.cmd and the recorder proxy installer; Windows sees it as
-   C:\DVMSSetup\Media. Nothing is copied into Windows except install.cmd.
-3. Copies install.cmd into C:\DVMSSetup\Services with each \\<server>\ prefix
-   rewritten to C:\DVMSSetup\Media\Sources\<server>\ (nothing else changes;
-   the host copy is .cache\scripts\<version>\install.cmd), and runs it there:
-     cmd /d /c .\install.cmd > install-services.log 2>&1
-   Each MSI writes <msi>.install.log next to it.
-4. Copies those logs to "<destination>\Install logs\Services", removes
-   install.cmd from the VM and restarts Windows when the log contains
-   "Restart the computer to complete the installation" (install.cmd still exits
-   0 then). If install.cmd stops printing that line, the run warns before the VM
-   is created.
-5. Steps 8-9 of ..\VM-DVMS\README.txt: runs the DVMS installer, copies its logs
-   to "<destination>\Install logs" and restarts Windows when it returns 3010.
-6. Installs the recorder proxy service. The installer is the newest .exe or
-   .msi in VmsRecorderProxyService\<version> when that folder exists, otherwise
-   in the folder with the newest installer (VmsRecorderProxyServiceSetup.exe;
-   builds before legacy PR 5412 published to main-recorder-proxy instead of
-   main); -RecorderProxyInstaller picks another file. It is cached on the host with the microservice installers and run
-   silently from the install media disk, logging to C:\DVMSSetup\RecorderProxy:
-     <installer>.exe /install /quiet /norestart /log RecorderProxy-install.log
-   (an .msi runs with msiexec /i /qn /norestart /l*v). Its logs go to
-   "<destination>\Install logs\RecorderProxy", and Windows restarts when it
-   returns 3010. The install media disk is then detached and deleted.
-7. Confirms the server product ("Mirasys VMS Server", or a DVMS product for
-   older builds) and a Recorder Proxy product are registered, D: is
-   present, every MSI_CHECK file from install.cmd exists and the license file
-   is still there, and warns about VMS* Windows services that are not running.
-   The recorder, watchdog and system management services are delayed-start,
-   which Windows starts about two minutes after a restart. The script starts
-   the stopped ones itself instead of waiting for that, then waits, at most
-   until Windows has been up for 5 minutes, while any are still stopped. The
-   VM is left running.
-
-The microservice order, MSI properties and keys all come from install.cmd on the
-share, so changes to it on main are picked up without changing this script. A
-share path outside a set line stops the run before the VM is created.
+1. Steps 1-7 of ..\VM-DVMS\README.txt: checks, license decode, template copy
+   and rename with the D: storage disk, static MAC, license re-signed for it.
+   The license is written into the VM as
+   C:\Program Files\Mirasys VMS\Licenses\License.lic, where v10 reads it.
+2. Before the VM is created, finds the four setups of the version and every
+   file in their folders, except the build-rotation folders of earlier builds
+   (Redists, Services, PostgreSQL, MongoDB, MS SQL and System Management for
+   the Main Server; Redists, Services and MS SQL for the Recorder; the client
+   setups are one file each). A missing setup stops the run: a build may still
+   be publishing.
+3. Caches the files on the host under
+   .cache\setups\<server>\<share>\<path> (reused while size and time match;
+   files the current build no longer has are removed) and puts them on the
+   install media disk (see ..\VM-DVMS\README.txt, step 8) as
+   <product folder>\<path>, for example VmsMainServer\Services\VmsIamService.msi,
+   so each setup finds its media next to it. Windows sees the disk as
+   C:\DVMSSetup\Media; nothing is copied into Windows.
+4. Runs each setup from the disk:
+     <setup>.exe /quiet /norestart /log C:\DVMSSetup\Logs\<product>.log
+   The Recorder also gets
+     STORAGE=manual STORAGE_DISKS=D: RECORDING_MODE=continuous
+   (-RecordingMode motion records on motion instead; a silent Recorder
+   installation has no default mode). Every other setting is the setup's
+   default: PostgreSQL superuser postgres/postgres, MongoDB admin/admin,
+   domain mirasys.local with hosts-file entries and a self-signed certificate,
+   firewall exceptions on, and main server 127.0.0.1 for the clients.
+   Burn writes each package's log next to the setup's log. The logs go to
+   "<destination>\Install logs" after each setup. 3010 restarts Windows before
+   the next setup. Before each setup the script also restarts Windows when a
+   restart is pending (the WindowsUpdate RebootRequired or Component Based
+   Servicing RebootPending key), which the setups refuse with 0x81F40001: the
+   installations before System Manager can leave one without returning 3010.
+   A setup that still returns 0x81F40001, or returns 1603 (a failure it rolled
+   back), runs once more, logging to <product>-2.log; the first Main Server
+   run on a new VM once failed that way in the NATS MSI and then passed. Any
+   other exit code stops the run. The install media disk is then detached and
+   deleted.
+5. Confirms that the four products are registered (Mirasys VMS Main Server,
+   Recorder, System Manager and Spotter Desktop), that D: is present and the
+   license file is still there, and warns about VMS* Windows services that are
+   not running. The recorder, watchdog and system management services are
+   delayed-start, which Windows starts about two minutes after a restart. The
+   script starts the stopped ones itself instead of waiting for that, then
+   waits, at most until Windows has been up for 5 minutes, while any are still
+   stopped. The VM is left running.
 
 PARAMETERS (all optional; supplying one skips its question)
-  -Name, -Destination, -ComputerName, -Version, -Installer (file name),
-  -LicensePath, -TemplateName, -CheckpointName, -BuildRoot, -LegacyRepository,
-  -InstallerArguments, -InstallTimeoutMinutes (default 120),
-  -ServicesTimeoutMinutes (default 60, also used for the recorder proxy),
-  -StorageSizeGB (default 200), -RecorderProxyInstaller (a full path),
-  -NoRecorderProxy (skip it), -NoPause
+  -Name, -Destination, -ComputerName, -Version, -LicensePath, -TemplateName,
+  -CheckpointName, -BuildRoot, -LegacyRepositoryUrl, -LegacyBranch (where the
+  license keys are read in Azure DevOps; see ..\VM-DVMS\README.txt),
+  -InstallTimeoutMinutes (default 120, for each setup),
+  -StorageSizeGB (default 200), -RecordingMode (continuous or motion, default
+  continuous), -NoPause
 Example:
   .\New-VM-DVMS-v10.ps1 -Name 'DVMS v10' -ComputerName 'DVMS-V10' -Version main -LicensePath D:\License.lic
 
 REQUIREMENTS
-- Everything ..\VM-DVMS\README.txt lists; this script uses its DVMS-License.ps1
-  and DVMS-Build.ps1.
-- About 2.7 GB more free space on the cache drive for the microservice and
-  recorder proxy installers, and twice that plus 5 GB more on the VM drive.
+- Everything ..\VM-DVMS\README.txt lists; this script uses its DVMS-License.ps1,
+  DVMS-Build.ps1, DVMS-Storage.ps1 and DVMS-Media.ps1.
+- Free space on the cache drive for the setups (about 6.5 GB for main), and on
+  the VM drive for the template copy, twice that and 15 GB more. The Main
+  Server setup itself needs 16 GB free on the VM's C:.
 
 FAILURES
 Nothing is deleted on failure. The VM, its files, the host license copy, the
