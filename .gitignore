@@ -426,15 +426,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
-# Generated per-VM state: encrypted guest credentials, config, logs and locks
-/VM-NightlyUpdate/.state/
-# Cached DVMS installers and license files
-/VM-DVMS/.cache/
-# The VMS application account for test VMs, encrypted
-/VM-DVMS/.state/
-/VM-DVMS/License*.lic
-/VM-DVMS-v10/.cache/
-/VM-DVMS-v10/License*.lic
 
 # vm-* skills: per-template state (encrypted accounts, config, logs), caches and licenses
 .state/
