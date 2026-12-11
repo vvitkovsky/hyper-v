@@ -1,0 +1,4 @@
+interface:
+  display_name: "VMS license"
+  short_description: "Bind a VMS license to a test VM for v9 or v10"
+  default_prompt: "Use $vm-vms-license to license my test VM for VMS v10."

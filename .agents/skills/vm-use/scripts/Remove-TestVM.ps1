@@ -1,18 +1,25 @@
 #Requires -Version 5.1
-# Deletes a test VM that was created by this repository's scripts: turns it
+# Deletes a test VM that was created by the vm-* skills' scripts: turns it
 # off, removes it from Hyper-V with its checkpoints and deletes its folder,
 # including the license copy and install logs kept there. Not reversible.
 # -WhatIf shows what would be deleted and changes nothing.
 # Run through Invoke-Elevated.ps1.
 [CmdletBinding(SupportsShouldProcess=$true)]
-param([Parameter(Mandatory=$true)][string]$Name)
+param(
+    [Parameter(Mandatory=$true)][string]$Name,
+    # For a former template only: one that vm-create-template's
+    # Unregister-Template.ps1 has unregistered and the user asked to delete.
+    [switch]$FormerTemplate
+)
 $ErrorActionPreference='Stop'
 $exitCode=1
 try {
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
     $vm=Get-VMUseVM $Name
-    if (@(Get-VMUpdateInstallations -BaseDirectory $VMUseNightlyUpdate | Where-Object VMId -EQ $vm.Id).Count) { throw "'$Name' is a template with nightly updates; this script never deletes templates." }
-    if ($vm.Name -like '*Template*') { throw "'$Name' has ""Template"" in its name, so it is a template; this script never deletes templates." }
+    if (@(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase | Where-Object VMId -EQ $vm.Id).Count) { throw "'$Name' is a registered template with nightly updates; this script never deletes templates." }
+    if ($vm.Name -like '*Template*' -and -not $FormerTemplate) { throw "'$Name' has ""Template"" in its name, so it is a template; this script never deletes templates." }
+    if ($FormerTemplate -and $vm.Name -notlike '*Template*') { throw "-FormerTemplate is for a VM with ""Template"" in its name; '$Name' is deleted without it." }
+    if ($FormerTemplate -and (Get-ScheduledTask -TaskName ('HyperVNightlyUpdate-'+([guid]$vm.Id).ToString('D')) -ErrorAction SilentlyContinue)) { throw "'$Name' still has a nightly update task; unregister it first (vm-create-template, Unregister-Template.ps1)." }
 
     # The creation scripts give each VM a folder of its own.
     $folder=[IO.Path]::GetFullPath($vm.ConfigurationLocation).TrimEnd('\')

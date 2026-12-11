@@ -1,0 +1,5 @@
+# Starts Spotter. Look at the screenshot before anything else: its
+# "logon to system 127.0.0.1:5008" window, or the application itself.
+run "C:\Program Files\DVMS\VAU\Vau.exe" -c spotter.xml -s 127.0.0.1
+wait 60
+shot spotter-started

@@ -1,0 +1,11 @@
+# ONLY when the last screenshot shows the browser's Login page at
+# https://sso.mirasys.local:9300/login with an empty Username field.
+# Positions are for a 1024x768 console with Edge maximized; take them from
+# your own screenshot when it looks different.
+click 505 446
+user vms-default
+key 9
+password vms-default
+key 13
+wait 30
+shot signed-in

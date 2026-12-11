@@ -1,0 +1,46 @@
+---
+name: vm-create-test
+description: Create a Hyper-V test VM as a copy of a template VM - a clean Windows machine for testing, named for a ticket, started, signed in and ready to use. Use when the user asks for a test VM, a clean VM, or a VM for a ticket. VMS is installed afterwards with vm-vms-license and vm-vms-install-v9 or v10.
+---
+
+# Create a test VM from a template
+
+One script copies a template's `clean` checkpoint to a VM of its own, gives
+Windows a computer name, starts it, signs in on the console and arms parking.
+Create a VM only when the user asks for one.
+
+`<skills>` is the folder that holds this skill's folder.
+
+```powershell
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-create-test\scripts\New-TestVM.ps1' -Parameters @{
+    TemplateName = 'Windows Server 2025 Template'
+    Ticket       = 'MS-10361'
+}
+```
+
+Tell the user a UAC prompt will appear. A copy takes a few minutes.
+
+| Parameter | Meaning |
+|---|---|
+| `TemplateName` | default: the `Default template` setting. `Show-VMs.ps1` (vm-use) lists the templates and whether each is ready |
+| `Ticket` | Jira key; the VM becomes `<template name with Test for Template> <key>`, computer name like `WS2025-MS10361` |
+| `Label` | extra word in the name, for example a build |
+| `Name`, `ComputerName` | override the generated ones; a name must not contain `Template` |
+| `Destination` | the VM's own folder; default `<VM folder setting>\<name>` |
+| `NoStart` | leave the copy Off |
+| `NoSignIn` | start it without signing in on the console |
+| `Plan` | print the chosen names, folder and free space and change nothing |
+
+- Exit 0 and `TEST VM READY`: report the name, state and parking time it
+  printed.
+- Exit 1, `NEW VM FAILED`: nothing usable was made; report the reason. A
+  template that is running its nightly update or is not ready cannot be
+  copied; wait or pick another.
+- Exit 2, `VM CREATED, BUT NOT READY`: the copy exists but a later step
+  failed; report what it said.
+- If a VM with that name exists, ask whether to use it instead.
+- No template yet for the Windows wanted: `vm-create-template` makes one, on
+  the user's request.
+
+The Windows account of the copy is its template's; `Get-VMUseCredential`
+finds it. Continue with `vm-use` to work in the VM.

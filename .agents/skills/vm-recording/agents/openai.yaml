@@ -1,0 +1,4 @@
+interface:
+  display_name: "VM recording"
+  short_description: "Record a video of a Hyper-V test VM's screen"
+  default_prompt: "Use $vm-recording to record a short video of the test VM's screen."

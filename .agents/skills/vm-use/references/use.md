@@ -1,15 +1,15 @@
 # Working in a VM
 
 Work inside a VM goes through PowerShell Direct, which needs no network. Write
-a script, outside the repository, that loads the helpers by this checkout's
-absolute path, and run it through `Invoke-Elevated.ps1`:
+a script outside the repositories that loads the helpers, and run it through
+`Invoke-Elevated.ps1`:
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-. 'A:\src\hyper-v\.agents\skills\vm-use\scripts\VM-Use.ps1'
+. '<skills>\vm-use\scripts\VM-Use.ps1'
 $vm = Get-VMUseVM 'Windows 11 Test'                 # exactly one VM with this name
 $vm = Start-VMUseVM -VM $vm                         # starts or resumes it, arms parking
-$cred = Get-VMUseCredential -VM $vm                 # authenticates for PowerShell Direct
+$cred = Get-VMUseCredential -VM $vm                 # the saved Windows administrator
 
 Invoke-Command -VMId $vm.Id -Credential $cred -ScriptBlock { Get-Service 'VMS*' }
 
@@ -19,28 +19,27 @@ Copy-Item -FromSession $session -Path 'C:\ProgramData\<app>\Logs\*' -Destination
 Remove-PSSession $session
 ```
 
-- For guest work, begin with `Start-VMUseVM`, whatever state the VM is in. It
-  starts the VM from Off, resumes it when it is parked or paused, marks it as
-  in use for as long as the script runs, and arms the parking countdown.
-  When the user wants this VM kept running, add `-NoPark` to that call in
-  every subsequent guest script until the user releases it.
+- Begin guest work with `Start-VMUseVM`, whatever state the VM is in. It
+  starts the VM from Off, resumes it when parked or paused, marks it as in use
+  while the script runs and arms the parking countdown. When the user wants
+  the VM kept running, add `-NoPark` in every later script until they release
+  it.
 - Address the VM by `$vm.Id` after resolving it, never by name again.
-- With `$ErrorActionPreference = 'Stop'` a failing step ends the script and
-  the wrapper returns exit code 1.
-- `VM-Use.ps1` also loads the repository's own helpers, among them
-  `Invoke-VMGuestCommand` (a guest command with a timeout, 60 seconds by
-  default) and `Wait-VMGuest` (waits for a new boot after a restart).
-- `Get-VMUseCredential` returns the guest administrator account. Copies keep
-  the account of their template, so it uses the credential saved for the
-  templates; `-TemplateName` limits it to one template. If it reports that no
-  saved credential works, tell the user and stop: do not ask for a password in
-  chat and do not guess accounts. Never print the credential.
-- Do not assume the VM can reach network shares. Copy what it needs from the
+- `VM-Use.ps1` also loads `Invoke-VMGuestCommand` (a guest command with a
+  timeout, 60 seconds by default), `Wait-VMGuest` (waits for a new boot after
+  a restart), `Get-VMSetting` and `Get-VMSecret`.
+- `Get-VMUseCredential` tries the accounts of the secrets file in this order:
+  `vm:<VM name>`, `vm:<template it was copied from>`, `vm-default`, then the
+  other `vm:*` entries and the accounts saved for the templates' nightly
+  updates. `-SecretName` uses one entry only. When it reports that no saved
+  account works, tell the user and stop: the `vm-secrets` skill saves one. Do
+  not guess accounts and never print a credential.
+- Do not assume the VM can reach network shares; copy what it needs from the
   host. For large files, `Copy-VMFile -VM $vm -SourcePath <host file>
   -DestinationPath <guest path> -CreateFullPath -FileSource Host` is faster
   than a session copy.
-- Shut down with `Stop-VMUseGuest -VM $vm -Credential $cred` (it asks Windows
-  to shut down and waits for Off). Do not turn a VM off forcibly.
+- Shut down with `Stop-VMUseGuest -VM $vm -Credential $cred`. Never turn a VM
+  off forcibly.
 - Bring logs and results back to the host, outside the repositories, before a
   restore or a delete.
 
@@ -54,94 +53,57 @@ someone watching in Hyper-V's basic session), sign in on the console first:
 $user = Connect-VMUseConsole -VM $vm -Credential $cred
 ```
 
-By default, `New-TestVM.ps1` already calls this helper using the saved
-Windows credential for the source template. It signs in on the desktop shown
-by Hyper-V's basic session, even when no VMConnect window is open on the host.
-For an existing VM, use the startup and credential steps above, then call
-`Connect-VMUseConsole` with that VM and credential.
+`New-TestVM.ps1` and the VMS install scripts already do this unless told
+`NoSignIn`. The helper returns the console user; when Windows already reports
+one it returns at once, also when the desktop is locked. Before sending input,
+check the account, that the desktop is unlocked and which window has the
+focus. Use [Desktop helpers](desktop.md) for screenshots, the mouse and
+video, `Send-VMUseKey` for shortcuts and `Send-VMUseText` for text.
 
-The helper returns the console user. If Windows already reports a user, it
-returns immediately, including when the desktop is locked. Before sending
-input, verify the intended account, an unlocked desktop and the focused
-window. Use [Desktop helpers](desktop.md) for screenshots, mouse input and
-on-demand video. Use `Send-VMUseKey` for shortcuts and `Send-VMUseText` for text.
+If Windows shows its privacy settings page at the first console sign-in of an
+old template's account, leave it for the user and tell them; VMs made by
+`vm-create-new` do not show it.
 
-If the account has never signed in on the template's console, Windows shows
-its privacy settings page first: leave it for the user, never answer it, and
-tell them the template needs its one-time console sign-in (see
-`VM-NightlyUpdate\README.txt`).
+## Application accounts
 
-## Signing in to VMS applications
-
-The VMS applications in a DVMS VM (Spotter, System Manager, the web clients)
-have their own accounts, separate from Windows. One test account serves every
-test VM: the default administrator of a fresh installation, which the user
-saved once on this host.
+Applications in a VM have their own accounts, separate from Windows. They are
+saved by name with `vm-secrets` and read inside a script only:
 
 ```powershell
-$app = Get-VMUseAppCredential          # the VMS account; $cred stays the Windows one
+$app = Get-VMUseAppCredential          # entry vms-default; -SecretName for another
 ```
 
-- Use it inside the script only: `$app.UserName` and
-  `$app.GetNetworkCredential().Password`, passed as arguments to a guest
-  command or typed on the console. Never print it, put it in a command line
-  or a log, or write it to a file.
-- To fill in a sign-in window on the console, type with the virtual keyboard
-  after signing in there with `Connect-VMUseConsole`:
-
-  ```powershell
-  Send-VMUseKey -VM $vm -KeyCode 0x52 -Hold 0x5B     # Win+R opens the Run box
-  Send-VMUseText -VM $vm -Text '"C:\Program Files\<app folder>\<app>.exe"'
-  Send-VMUseKey -VM $vm -KeyCode 13                  # Enter
-  # ... once the application's sign-in window has the focus:
-  Send-VMUseText -VM $vm -Text $app.UserName
-  Send-VMUseKey -VM $vm -KeyCode 9                   # Tab
-  Send-VMUseText -VM $vm -Text $app.GetNetworkCredential().Password
-  Send-VMUseKey -VM $vm -KeyCode 13
-  ```
-
-  The keyboard types into whatever has the focus, so check where that is
-  first (a guest command listing the foreground window, or a screenshot), and
-  wait for each window before typing into it. Take the application's path
-  from the VM; it differs between v9 (`C:\Program Files\DVMS`) and v10
-  (`C:\Program Files\Mirasys VMS`).
-- If `Get-VMUseAppCredential` says no credential is saved, tell the user to
-  run `VM-DVMS\Set-VMSCredential.cmd` once, and stop. Do not ask for the
-  password in chat and do not try default passwords.
-- If the applications reject the account, report that and stop; the saved
-  account may not match this build. Do not create or change accounts in the
-  VMS unless the user asks for it.
-- Signing in to an installed application is use, not installation, but what
-  you do in it after signing in still follows the user's request.
+Type them on the console with `Send-VMUseText -VM $vm -Text $app.UserName` and
+`$app.GetNetworkCredential().Password`. Never print them, put them in a
+command line or a log, or write them to a file. The VMS sign-in steps are in
+`vm-vms-use-v9` and `vm-vms-use-v10`.
 
 ## Parking
 
-A running VM holds host memory. A test VM that nobody uses is therefore
-**parked**: its state is saved to disk, the memory is freed, and the next
-`Start-VMUseVM` resumes it exactly where it was, with its programs still
-running. Parking needs no agent session: a one-time scheduled task per VM
-(`VMUsePark-<VM ID>`, running as SYSTEM) does it.
+A running VM holds host memory. A test VM that nobody uses is **parked**: its
+state is saved to disk, the memory is freed, and the next `Start-VMUseVM`
+resumes it where it was, programs still running. A one-time scheduled task per
+VM (`VMUsePark-<VM ID>`, running as SYSTEM) does it, so no agent session has
+to be open.
 
-- `Start-VMUseVM` arms the countdown: the VM is parked 10 minutes later
-  (`-ParkAfterMinutes`). While a script that called `Start-VMUseVM` is still
-  running when that time comes, parking is postponed by the same interval, so
-  a long installation is never interrupted.
-- With the default interval, parking is due within 10 minutes after the last
-  script ends. For a full 10 minutes from the end of your work, finish the script
-  with `Register-VMUsePark -VM $vm`, which restarts the countdown.
+- `Start-VMUseVM` arms the countdown: 10 minutes (`-ParkAfterMinutes`). While
+  a script that called it is still running at that time, parking is postponed
+  by the same interval, so long work is not interrupted.
+- Finish a script with `Register-VMUsePark -VM $vm` to restart the countdown
+  from the end of your work.
 - `Park-TestVM.ps1` parks a VM at once, schedules parking (`AfterMinutes`) or
   cancels it (`Cancel=$true`); `ShutDown=$true` shuts Windows down instead of
-  saving the state, for when the user wants the VM off:
+  saving the state:
 
   ```powershell
-  .\.agents\skills\vm-use\scripts\Invoke-Elevated.ps1 -ScriptPath .\.agents\skills\vm-use\scripts\Park-TestVM.ps1 -Parameters @{ Name='Windows 11 Test'; AfterMinutes=10 }
+  & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Park-TestVM.ps1' -Parameters @{ Name='Windows 11 Test'; AfterMinutes=10 }
   ```
 
-- When the user wants a VM kept running, for example for manual testing, use
-  `Start-VMUseVM -VM $vm -NoPark` or cancel the parking, and say so. Do not
-  re-arm it for that VM until the user says the VM is no longer needed.
-- Report the final state and parking time, or that parking was cancelled.
-  After ordinary guest work leave the VM running with parking armed. The overview shows `Saved (parked)` and pending parking times; a
-  scheduled parking writes a line to `Park.log` in the VM's folder.
+- When the user wants a VM kept running, use `Start-VMUseVM -VM $vm -NoPark`
+  or cancel the parking, and say so. Do not re-arm it until the user says the
+  VM is no longer needed.
+- Report the final state and parking time, or that parking was cancelled. The
+  overview shows `Saved (parked)` and pending parking times; a scheduled
+  parking writes a line to `Park.log` in the VM's folder.
 - A parked VM has a saved state. Restoring a checkpoint and deleting the VM
   both discard it. Templates are never parked.

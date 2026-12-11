@@ -1,0 +1,4 @@
+interface:
+  display_name: "VMS use v9"
+  short_description: "Sign in to VMS v9 in a test VM and add a virtual camera"
+  default_prompt: "Use $vm-vms-use-v9 to add a virtual camera to my VMS v9 test VM."

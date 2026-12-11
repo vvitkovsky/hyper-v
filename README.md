@@ -1,131 +1,109 @@
 # hyper-v
 
-PowerShell scripts for Hyper-V test VMs. Template VMs, such as
-`Windows 11 Template` and `Windows Server 2025 Template`, are kept up to date
-every night. New test VMs are copied from any of them whenever they are
-needed, for example for AI test runs, optionally with DVMS installed and
-licensed.
+Agent skills, with the PowerShell scripts behind them, for Hyper-V test VMs:
+template VMs that are updated every night, test VMs copied from them, and
+Mirasys VMS v9 or v10 installed, licensed and used inside them. The skills
+work in Claude Code and in Codex.
 
-| Folder | What it does | Start with |
-|---|---|---|
-| [`VM-NightlyUpdate`](VM-NightlyUpdate/README.txt) | Nightly maintenance of the templates, and plain copies of them | `Install.cmd`, `Create-VM.cmd` |
-| [`VM-DVMS`](VM-DVMS/README.txt) | A copy of a template with a DVMS build installed and a license bound to the VM | `New-VM-DVMS.cmd` |
-| [`VM-DVMS-v10`](VM-DVMS-v10/README.txt) | As `VM-DVMS`, for v10 (main) builds, installed with the Main Server, Recorder, System Manager and Spotter Desktop setups | `New-VM-DVMS-v10.cmd` |
+## Set up
 
-Each folder's `README.txt` has the full details, parameters and failure behaviour.
+1. Clone the repository to a place where it can stay: the templates' nightly
+   tasks run its scripts.
+2. Link the skills into your user profile, so every session finds them:
+
+   ```powershell
+   .\scripts\install\register-skills.cmd
+   ```
+
+   It makes one directory junction per skill in `~\.claude\skills` and
+   `~\.agents\skills`. No administrator needed. Run it again after pulling a
+   new skill. `.\scripts\install\unregister-skills.cmd` removes the links
+   again and nothing else: settings, saved accounts, VMs, templates and their
+   nightly tasks stay.
+3. Ask the agent for what you need ("create a Windows Server 2025 test VM for
+   MS-1234 with VMS v10"). The first use creates `~\.vm\settings.md` with
+   default folders; edit its Value column for your machine.
+
+## Skills
+
+| Skill | What it does |
+|---|---|
+| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Lists VMs, runs commands and copies files in a VM, signs in on its console, screenshots, mouse, keyboard, parking, checkpoint restore, deletion |
+| [`vm-recording`](.agents/skills/vm-recording/SKILL.md) | A video of a VM's screen: MP4 for a time or while a list of actions runs, checked, with optional GIF or WebP |
+| [`vm-secrets`](.agents/skills/vm-secrets/SKILL.md) | Named accounts in `~\.vm\secrets.json`, encrypted for the Windows user; passwords are typed into a Windows dialog and never reach the agent |
+| [`vm-create-test`](.agents/skills/vm-create-test/SKILL.md) | A test VM copied from a template: own disks and computer name, started, signed in |
+| [`vm-create-new`](.agents/skills/vm-create-new/SKILL.md) | A VM with fresh Windows from an ISO: default administrator, all updates, checkpoint `clean` |
+| [`vm-create-template`](.agents/skills/vm-create-template/SKILL.md) | A template from an ISO or an existing VM, with a nightly task that installs Windows updates and refreshes `clean` |
+| [`vm-vms-license`](.agents/skills/vm-vms-license/SKILL.md) | A VMS license bound to the VM's MAC address, placed where v9 or v10 reads it |
+| [`vm-vms-install-v9`](.agents/skills/vm-vms-install-v9/SKILL.md) | VMS v9 installed silently in a test VM |
+| [`vm-vms-install-v10`](.agents/skills/vm-vms-install-v10/SKILL.md) | VMS v10 installed with its four product setups in a test VM |
+| [`vm-vms-use-v9`](.agents/skills/vm-vms-use-v9/SKILL.md) | Using VMS v9 in a VM: applications, sign-in, a virtual camera |
+| [`vm-vms-use-v10`](.agents/skills/vm-vms-use-v10/SKILL.md) | The same for VMS v10 |
+
+Each skill is a folder under `.agents/skills` with a `SKILL.md`, an
+`agents/openai.yaml` and its `scripts`. The scripts do the work; the skill
+text says which to run and how to read the result. The skills call each
+other's scripts, so they are installed as a set.
 
 ## How it fits together
 
 ```text
-VM-NightlyUpdate nightly tasks ─► a template VM   (Windows 11 Template, Windows Server 2025 Template, ...:
-                                         │         each Off, with its own task and "clean" checkpoint)
-              ┌──────────────────────────┴───────────────────────────┐
-              ▼                                                      ▼
-   VM-NightlyUpdate\Create-VM.cmd                         VM-DVMS\New-VM-DVMS.cmd
-              │                                  + installer from \\rdfileserver\builds\DVMS\<version>
-              │                                  + License.lic, keys from legacy in Azure DevOps
-              ▼                                                      ▼
-   test VM: own disks and computer name, Off      test VM: licensed for its MAC, DVMS installed, Running
+ OS images folder (ISO) --vm-create-new--> VM: fresh Windows, updates, checkpoint "clean"
+                                              |
+                               vm-create-template: + nightly task (updates, new "clean")
+                                              v
+                                        template VM (Off)
+                                              |
+                                       vm-create-test (copy)
+                                              v
+                                    test VM (running, parked when unused)
+                                              |
+                       vm-vms-license -> vm-vms-install-v9 / v10 -> vm-vms-use-v9 / v10
 ```
 
-- **A template** is a VM with `Template` in its name, kept only to be copied;
-  there can be several, for example one for Windows 11 and one for Windows
-  Server. `Install.cmd` sets up its nightly maintenance and saves the guest
-  credential the creation scripts need, so a template is ready to copy once
-  that has been run for it. Each stays Off
-  between runs and has its own scheduled task (`HyperVNightlyUpdate-<VM ID>`,
-  running as SYSTEM), time and checkpoint. Every night the task starts the
-  template, installs all offered Windows updates, runs DISM component
-  cleanup, shuts it down and refreshes its checkpoint (`clean` by default).
-  Copies made earlier are not affected.
-- **Copies** are independent full copies with a new VM ID, all disks inside
-  their own folder (default `A:\VMs\<name>`) and their own Windows computer
-  name. Their `clean` checkpoint is the renamed Windows state.
-  Every creation script asks which template to copy (Enter picks
-  `Windows 11 Template`); `-TemplateName` skips the question.
-- **DVMS copies** also get a static MAC address and a DVMS license re-signed
-  for that address, which is written to `C:\Program Files\DVMS\Licenses` (for
-  v10 to `C:\Program Files\Mirasys VMS\Licenses`, where v10 reads it)
-  before the selected build is installed silently, and a second, dynamically
-  expanding disk formatted as `D:` (`Storage`) for recordings. The installer
-  reaches the VM on an install media disk that is attached for the
-  installation and removed afterwards, so it is never copied into Windows.
-- **DVMS v10 copies** (`VM-DVMS-v10`) get no DVMS installer. They run the
-  build's product setups instead, one after another: Main Server (with its
-  databases and services), Recorder (recording continuously on `D:`), System
-  Manager and Spotter Desktop, each from `<product folder>\<version>` on the
-  build share. Every setup goes on the install media disk with the folders of
-  MSIs and installers next to it, because the VM cannot reach the build share.
-  The Recorder Proxy is not installed: it is for 9.x recorders only.
-
-## Quick start
-
-1. **Once per template:** set up nightly maintenance. Run
-   `VM-NightlyUpdate\Install.cmd`, approve elevation, choose the template from
-   the VM list (Enter picks Windows 11 Template), the time and the checkpoint,
-   and enter an administrator account from inside the template VM. Run it
-   again for each further template, such as a Windows Server one. Each
-   template's credential is saved encrypted under `VM-NightlyUpdate\.state`
-   and reused by every other script.
-2. **A plain test VM:** run `VM-NightlyUpdate\Create-VM.cmd` and answer the
-   prompts (template, name, destination, computer name). Enter accepts each default.
-3. **A DVMS test VM:** put a license at `VM-DVMS\License.lic` (or give another
-   path when asked), run `VM-DVMS\New-VM-DVMS.cmd` and choose the version
-   (default `main`) and installer, after the same template and name questions.
-4. **A DVMS v10 test VM:** run
-   `VM-DVMS-v10\New-VM-DVMS-v10.cmd`. It asks the same questions, except for
-   the installer, and uses
-   `VM-DVMS\License.lic` unless `VM-DVMS-v10\License.lic` exists.
-
-All launchers elevate themselves and use Windows PowerShell 5.1.
-
-AI agents create, use and delete these VMs with the `vm-use` skill in
-[`.agents/skills/vm-use`](.agents/skills/vm-use/SKILL.md), which runs the same
-scripts non-interactively. When elevation is needed, Windows shows the UAC
-prompt and the wrapper streams output here with the child console hidden. [`AGENTS.md`](AGENTS.md), which `CLAUDE.md`
-imports, lists the skills for every agent working in this repository.
-
-Its `scripts/New-TestVM.ps1` creates a VM in one elevated run: it checks the
-template, name, folder and space, works out the names (with a Jira ticket key
-when given) and, for DVMS, the build, installer and license, runs the matching
-creation script, then starts the VM, signs in on its console and arms parking.
-`-Plan` prints what it would create and changes nothing.
-
-For every running test VM the skill provides [basic-session desktop helpers](.agents/skills/vm-use/references/desktop.md)
-for native PNG screenshots, mouse input and on-demand MP4 recording. The tools
-run on the host. Recording uses the host's ffmpeg executable.
-
-The skill also parks a test VM that has not been used for 10 minutes: a
-one-time scheduled task (`VMUsePark-<VM ID>`, running as SYSTEM) saves its
-state, which frees the host's memory, and the next use resumes it.
-`.agents/skills/vm-use/scripts/Park-TestVM.ps1` parks a VM by hand or cancels
-pending parking.
+- **Settings**, one file per user: `~\.vm\settings.md`, a table with the OS
+  images folder, the VM and template folders, the default template, the VMS
+  build share, the license file, the camera clips folder and VM hardware. The
+  scripts read it themselves; the template is
+  [`settings.template.md`](.agents/skills/vm-use/settings.template.md).
+- **Accounts**, one file per user: `~\.vm\secrets.json`. `vm-default` is the
+  Windows administrator of every VM created from an ISO, `vm:<VM name>` an
+  account of one VM, `vms-default` the VMS application account.
+- **A template** is a VM with `Template` in its name that stays Off. Its task
+  `HyperVNightlyUpdate-<VM ID>` runs as SYSTEM, so its account is also kept
+  machine-encrypted in `.agents/skills/vm-create-template/.state/<VM ID>`,
+  with the run logs. Nothing else starts, changes or deletes a template.
+- **A test VM** is an independent copy in its own folder with its own
+  computer name and a `clean` checkpoint. One that goes unused for 10 minutes
+  is parked (state saved, memory freed) by a one-time task `VMUsePark-<VM ID>`
+  and resumed at the next use.
+- **VMS** needs a license bound to the VM's MAC address, which is made static,
+  and a second disk `D:` for recordings. The installers reach the VM on a
+  temporary disk, because a VM is not assumed to reach the build share.
+- **Elevation.** Hyper-V needs an administrator. Every script runs through
+  `vm-use/scripts/Invoke-Elevated.ps1`, which shows one UAC prompt, hides the
+  elevated console and streams the output back.
 
 ## Requirements
 
-- Windows with Hyper-V, and an administrator account on the host.
-- At least one template VM, for example `Windows 11 Template`: Off, with
-  exactly one checkpoint of the name chosen in `Install.cmd` (`clean` by
-  default).
-- Free space on the VM drive for a full copy of the template (about 65 GB for
-  `Windows 11 Template` and 33 GB for `Windows Server 2025 Template`), plus
-  the installer and about 10 GB for DVMS copies, and for DVMS v10 copies about
-  15 GB plus twice the product setups with their media (about 6.5 GB for main).
-- For `VM-DVMS` and `VM-DVMS-v10`: access to `\\rdfileserver\builds`, and the
-  Azure CLI signed in (`az login`) with read access to the legacy repository
-  in Azure DevOps: the license keys are read from its `main` branch through the
-  REST API, so no local checkout is needed.
+- Windows with Hyper-V, Windows PowerShell 5.1 and a host account that can
+  elevate.
+- Read access to the folders named in the settings file.
+- For recordings: `ffmpeg` and `ffprobe` with libx264 on the host.
+- For VMS: the Azure CLI signed in (`az login`) with read access to the
+  legacy repository in Azure DevOps, from which the license signing keys are
+  read.
+- Free space: a copy needs its template's size; a VM from an ISO about 35 GB;
+  VMS v10 about 15 GB more plus twice its setups.
 
 ## Notes
 
-- The scheduled task runs the scripts straight from `VM-NightlyUpdate` in this
-  checkout. Keep the folder in place, and run `Install.cmd` again after moving
-  or renaming it. Switching to a branch without these scripts makes the next
-  nightly run fail.
-- Generated files stay out of git: `VM-NightlyUpdate/.state/` (credentials,
-  config, logs), `VM-DVMS/.state/` (the VMS application account for test VMs,
-  saved with `VM-DVMS\Set-VMSCredential.cmd`), `VM-DVMS/.cache/` and
-  `VM-DVMS-v10/.cache/` (cached installers and setups) and `License*.lic` in both DVMS
-  folders.
-- Nothing is deleted when a step fails. VMs, files and logs are left for
-  inspection.
+- The nightly tasks run the scripts from this checkout. After moving it,
+  register each template again (`vm-create-template`). Switching to a branch
+  without the scripts makes the next nightly run fail.
+- Generated files stay out of git: `.state/` (template accounts, config,
+  logs), `.cache/` and `License*.lic`.
+- Nothing is rolled back when a step fails: VMs, files and logs are left for
+  inspection, and the script says what is left.
+- [`Validation.txt`](Validation.txt) records what was checked for each
+  change, and what was not.

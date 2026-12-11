@@ -435,3 +435,8 @@ FodyWeavers.xsd
 /VM-DVMS/License*.lic
 /VM-DVMS-v10/.cache/
 /VM-DVMS-v10/License*.lic
+
+# vm-* skills: per-template state (encrypted accounts, config, logs), caches and licenses
+.state/
+.cache/
+License*.lic

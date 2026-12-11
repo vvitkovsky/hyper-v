@@ -1,0 +1,4 @@
+interface:
+  display_name: "VM create template"
+  short_description: "Create a template VM with nightly Windows updates"
+  default_prompt: "Use $vm-create-template to plan a Windows Server 2022 template updated nightly at 01:00."

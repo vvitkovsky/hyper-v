@@ -1,0 +1,9 @@
+# ONLY when the last screenshot shows the login window of System Manager or
+# Spotter for system 127.0.0.1:5008, with the caret in an empty Username
+# field. The window opens with the focus there.
+user vms-default
+key 9
+password vms-default
+key 13
+wait 40
+shot signed-in

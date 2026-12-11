@@ -9,7 +9,7 @@ $ErrorActionPreference='Stop'
 
 $templates=@(Get-VMUseTemplates)
 Write-Host 'TEMPLATES (VMs with "Template" in the name, or with nightly updates; pass the name as -TemplateName)'
-if (-not $templates.Count) { Write-Host '  none: name a VM "... Template" and run VM-NightlyUpdate\Install.cmd for it first.' }
+if (-not $templates.Count) { Write-Host '  none: create one with the vm-create-template skill first.' }
 foreach ($template in $templates) {
     $nightly=if ($template.Installed) { "nightly update $($template.NightlyUpdate)" } else { 'no nightly update' }
     Write-Host ("  {0}" -f $template.Name)
@@ -41,4 +41,15 @@ foreach ($drive in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq
 }
 $memory=Get-CimInstance Win32_OperatingSystem
 Write-Host ("  Host memory: {0:N1} GB free of {1:N1} GB" -f ($memory.FreePhysicalMemory/1MB),($memory.TotalVisibleMemorySize/1MB))
+
+Write-Host ''
+Write-Host "SETTINGS ($(Get-VMSettingsPath))"
+foreach ($name in 'VM folder','Template folder','Default template','OS images','VMS builds','VMS license','Camera clips') {
+    Write-Host ("  {0,-17} {1}" -f $name,(Get-VMSetting $name -AllowEmpty))
+}
+Write-Host ''
+Write-Host 'SAVED ACCOUNTS (vm-secrets; names only)'
+$secrets=@(Get-VMSecretList)
+if (-not $secrets.Count) { Write-Host '  none: have the user save vm-default with vm-secrets\scripts\Set-VMSecret.ps1' }
+foreach ($secret in $secrets) { Write-Host ("  {0,-34} user {1}" -f $secret.Name,$secret.UserName) }
 exit 0

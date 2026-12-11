@@ -1,0 +1,4 @@
+interface:
+  display_name: "VMS install v9"
+  short_description: "Install VMS v9 with a license in a test VM"
+  default_prompt: "Use $vm-vms-install-v9 to install the newest release-v9 build in my test VM."

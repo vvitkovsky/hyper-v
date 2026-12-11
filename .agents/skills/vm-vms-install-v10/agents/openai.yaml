@@ -1,0 +1,4 @@
+interface:
+  display_name: "VMS install v10"
+  short_description: "Install VMS v10 with a license in a test VM"
+  default_prompt: "Use $vm-vms-install-v10 to install the main build in my test VM."

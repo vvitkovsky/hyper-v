@@ -1,4 +1,4 @@
 interface:
   display_name: "VM use"
-  short_description: "Create, use and delete Hyper-V test VMs, clean or with DVMS v9/v10"
-  default_prompt: "Use $vm-use to create a clean Windows 11 test VM."
+  short_description: "List, use, park, reset and delete Hyper-V test VMs"
+  default_prompt: "Use $vm-use to list the Hyper-V test VMs and templates."

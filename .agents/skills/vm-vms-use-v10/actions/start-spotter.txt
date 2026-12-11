@@ -1,0 +1,5 @@
+# Starts Spotter Desktop. Look at the screenshot before anything else:
+# the browser's Login page, a License Agreement, or the application itself.
+run "C:\Program Files\Mirasys VMS\VAU\VAU.exe" -c spotter.xml -s 127.0.0.1 -p 9500
+wait 25
+shot spotter-started

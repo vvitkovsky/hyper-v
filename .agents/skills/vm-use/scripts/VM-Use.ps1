@@ -3,17 +3,18 @@
 # script that is run through Invoke-Elevated.ps1: Hyper-V and the templates'
 # saved state need an administrator and Windows PowerShell 5.1.
 #
-# It also loads this repository's own helpers from VM-NightlyUpdate, among them
-# Invoke-VMGuestCommand (a guest command with a timeout) and Wait-VMGuest.
+# It also loads the helpers the other vm-* skills share: VM-Common.ps1
+# (settings, Invoke-VMGuestCommand, Wait-VMGuest), the secrets file
+# (Get-VMSecret), the template registrations and the template copy functions.
 Import-Module Hyper-V
 Add-Type -AssemblyName System.Security
-# <repository>\.agents\skills\vm-use\scripts
-$VMUseScripts=$PSScriptRoot
-. (Join-Path $PSScriptRoot 'VM-Desktop.ps1')
-$VMUseRepository=Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
-$VMUseNightlyUpdate=Join-Path $VMUseRepository 'VM-NightlyUpdate'
-foreach ($file in @('Maintenance-Common.ps1','Credential-Input.ps1','VM-Registration.ps1','Template-Clone.ps1')) { . (Join-Path $VMUseNightlyUpdate $file) }
-
+. (Join-Path $PSScriptRoot 'VM-Common.ps1')
+. (Join-Path $VMUseScripts 'VM-Desktop.ps1')
+# Its .state folder holds one folder per registered template.
+$VMTemplateBase=Join-Path $VMSkills 'vm-create-template'
+. (Get-VMSkillScript vm-secrets VM-Secrets.ps1)
+. (Get-VMSkillScript vm-create-template Template-Registration.ps1)
+. (Get-VMSkillScript vm-create-test Template-Clone.ps1)
 function Get-VMUseVM {
     # The one VM with this exact name. Keep the object and address the VM by
     # its Id afterwards, so a second VM with the same name cannot be picked up.
@@ -41,10 +42,10 @@ function Get-VMUseDiskBytes {
 }
 
 function Get-VMUseTemplates {
-    # The templates, as the creation scripts list them: every VM with
-    # "Template" in its name, and every VM with nightly updates installed. For
-    # each, whether it passes the checks those scripts make before copying.
-    $installations=@(Get-VMUpdateInstallations -BaseDirectory $VMUseNightlyUpdate)
+    # The templates: every VM with "Template" in its name, and every VM
+    # registered for nightly updates by vm-create-template. For each, whether
+    # it passes the checks made before it is copied.
+    $installations=@(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase)
     foreach ($candidate in @(Get-TemplateCandidates -Installations $installations)) {
         $vm=$candidate.VM; $installation=$candidate.Installation
         $checkpoint=if ($installation) { $installation.Checkpoint } else { 'clean' }
@@ -57,8 +58,7 @@ function Get-VMUseTemplates {
             if ($count -ne 1) { $problems+="it has $count '$checkpoint' checkpoints and needs exactly one" }
             if (@(Get-VM | Where-Object Name -EQ $vm.Name).Count -ne 1) { $problems+='another VM has the same name' }
         }
-        if (-not $installation) { $problems+='VM-NightlyUpdate\Install.cmd was not run for it, so it has no saved guest credential' }
-        elseif (-not (Test-Path -LiteralPath $credentialPath)) { $problems+='no guest credential is saved' }
+        if (-not $installation) { $problems+='it is not registered as a template (vm-create-template, Register-Template.ps1)' }
         [pscustomobject]@{
             # The scripts find a template by its current name.
             Name=$candidate.Name
@@ -75,28 +75,70 @@ function Get-VMUseTemplates {
     }
 }
 
+function Get-VMUseTemplateCredential {
+    # The Windows administrator of a template, and so of a fresh copy of it:
+    # the account saved for its nightly update, else the secrets
+    # vm:<template name> and vm-default.
+    param([Parameter(Mandatory=$true)][string]$TemplateName)
+    $installation=@(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase | Where-Object VMName -EQ $TemplateName) | Select-Object -First 1
+    if ($installation) {
+        $path=Join-Path $installation.Root 'guest-credential.json'
+        if (Test-Path -LiteralPath $path) { return Read-VMMachineCredential -Path $path }
+    }
+    foreach ($name in @("vm:$TemplateName",'vm-default')) {
+        $credential=Get-VMSecret -Name $name
+        if ($credential) { return $credential }
+    }
+    throw "No Windows account is saved for template '$TemplateName'. Have the user save it with the vm-secrets skill: Set-VMSecret.ps1 -Name 'vm:$TemplateName'. Do not ask for the password in chat."
+}
+
+function Get-VMUseSourceTemplate {
+    # The template a test VM was copied from, as New-TestVM.ps1 notes it on the VM.
+    param([Parameter(Mandatory=$true)]$VM)
+    if ([string]$VM.Notes -match "Copied from template '([^']+)'") { $Matches[1] } else { $null }
+}
+
 function Get-VMUseCredential {
-    # The guest administrator credential for a running test VM. Copies keep the
-    # Windows account of their template, so this is the credential saved for a
-    # template by Install.cmd. Without -TemplateName every installed template's
-    # credential is tried. A user name saved as COMPUTER\user is also tried as
-    # plain user, because the copy has its own computer name.
-    # A credential the guest rejects is tried once only.
-    param([Parameter(Mandatory=$true)]$VM,[string]$TemplateName,[int]$TimeoutMinutes=10)
+    # The Windows administrator credential for a running VM, from the user's
+    # secrets file (vm-secrets). Tried in this order: the entry for the VM
+    # (vm:<VM name>), the entry for the template it was copied from, vm-default,
+    # every other vm:* entry, and last the accounts saved for the templates'
+    # nightly updates. -SecretName uses that entry only. A user name saved as
+    # COMPUTER\user is also tried as plain user, because a copy has its own
+    # computer name. An account the guest rejects is tried once only.
+    param([Parameter(Mandatory=$true)]$VM,[string]$TemplateName,[string]$SecretName,[int]$TimeoutMinutes=10)
     $vm=Get-VM -Id $VM.Id
     if ($vm.State -ne 'Running') { throw "VM '$($vm.Name)' is $($vm.State); start it before asking for its credential." }
-    $templates=@(Get-VMUseTemplates | Where-Object { $_.CredentialPath -and (Test-Path -LiteralPath $_.CredentialPath) })
-    if ($TemplateName) {
-        $templates=@($templates | Where-Object Name -EQ $TemplateName)
-        if (-not $templates.Count) { throw "No saved guest credential for template '$TemplateName'. Run VM-NightlyUpdate\Install.cmd for it." }
-    } elseif (-not $templates.Count) { throw 'No template has a saved guest credential. Run VM-NightlyUpdate\Install.cmd for a template first.' }
-    $candidates=@(foreach ($template in @($templates | Sort-Object @{Expression={$_.Name -ne 'Windows 11 Template'}},Name)) {
-        $saved=Read-SavedVMGuestCredential -Path $template.CredentialPath
-        [pscustomobject]@{Credential=$saved;Template=$template.Name;Rejected=$false}
-        if ($saved.UserName -match '^[^\\]+\\(.+)$') {
-            [pscustomobject]@{Credential=[Management.Automation.PSCredential]::new($Matches[1],$saved.Password);Template=$template.Name;Rejected=$false}
+    $candidates=New-Object 'System.Collections.Generic.List[object]'
+    $add={
+        param($Credential,$Source)
+        if (-not $Credential) { return }
+        $candidates.Add([pscustomobject]@{Credential=$Credential;Source=$Source;Rejected=$false})
+        if ($Credential.UserName -match '^[^\\]+\\(.+)$') {
+            $candidates.Add([pscustomobject]@{Credential=[Management.Automation.PSCredential]::new($Matches[1],$Credential.Password);Source=$Source;Rejected=$false})
         }
-    })
+    }
+    if ($SecretName) { & $add (Get-VMSecret -Name $SecretName -Required) "secret '$SecretName'" }
+    else {
+        if (-not $TemplateName) { $TemplateName=Get-VMUseSourceTemplate $vm }
+        $saved=@()
+        # SYSTEM, which runs scheduled parking, has no secrets file.
+        try { $saved=@(Get-VMSecretList | ForEach-Object Name) } catch { Write-Verbose "Secrets file not read: $($_.Exception.Message)" }
+        $names=@("vm:$($vm.Name)")
+        if ($TemplateName) { $names+="vm:$TemplateName" }
+        $names+='vm-default'
+        $names+=@($saved | Where-Object { $_ -like 'vm:*' })
+        foreach ($name in @($names | Select-Object -Unique)) {
+            if ($name -notin $saved) { continue }
+            try { & $add (Get-VMSecret -Name $name) "secret '$name'" } catch { Write-Verbose $_.Exception.Message }
+        }
+        foreach ($installation in @(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase | Sort-Object @{Expression={$_.VMName -ne $TemplateName}},VMName)) {
+            $path=Join-Path $installation.Root 'guest-credential.json'
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            try { & $add (Read-VMMachineCredential -Path $path) "template '$($installation.VMName)'" } catch { Write-Verbose $_.Exception.Message }
+        }
+    }
+    if (-not $candidates.Count) { throw "No Windows account is saved for '$($vm.Name)'. Have the user save one with the vm-secrets skill: Set-VMSecret.ps1 -Name 'vm:$($vm.Name)', or -Name vm-default for all VMs. Do not ask for the password in chat." }
     # Windows is reachable shortly after the heartbeat service reports in.
     $deadline=(Get-Date).AddMinutes($TimeoutMinutes)
     while ((Get-VM -Id $vm.Id).Heartbeat -notlike 'Ok*' -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
@@ -114,10 +156,9 @@ function Get-VMUseCredential {
         if (-not @($candidates | Where-Object { -not $_.Rejected }).Count) { break }
         Start-Sleep -Seconds 10
     } while ((Get-Date) -lt $deadline)
-    $tried=(@($candidates | ForEach-Object { "$($_.Credential.UserName) (from $($_.Template))" }) -join ', ')
-    throw "No saved template credential works for '$($vm.Name)'. Tried: $tried. Last error: $lastError"
+    $tried=(@($candidates | ForEach-Object { "$($_.Credential.UserName) (from $($_.Source))" }) -join ', ')
+    throw "No saved account works for '$($vm.Name)'. Tried: $tried. Last error: $lastError. If the VM has an account of its own, have the user save it with vm-secrets: Set-VMSecret.ps1 -Name 'vm:$($vm.Name)'."
 }
-
 function Stop-VMUseGuest {
     # Shuts Windows down from inside and waits for Off. A locked guest rejects
     # Hyper-V's own shutdown request, and a forced power-off risks its disks.
@@ -291,12 +332,11 @@ function Connect-VMUseConsole {
 function Get-VMUseAppCredential {
     # The account for signing in to the VMS applications installed in a test
     # VM (Spotter, System Manager, the web clients): the installer's default
-    # administrator, saved once by the user with VM-DVMS\Set-VMSCredential.cmd.
+    # administrator, which the user saved once as vms-default with vm-secrets.
     # It is not the Windows account; that one comes from Get-VMUseCredential.
-    . (Join-Path $VMUseRepository 'VM-DVMS\DVMS-Credential.ps1')
-    Read-DVMSAppCredential
+    param([string]$SecretName='vms-default')
+    Get-VMSecret -Name $SecretName -Required
 }
-
 function Send-VMUseText {
     # Types text on the VM's virtual keyboard, into whatever has the focus on
     # its console. Use it for a user name or a password, so the secret is

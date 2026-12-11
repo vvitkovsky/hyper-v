@@ -1,11 +1,47 @@
-# Basic-session screenshots, mouse and video
+# Basic-session screenshots, mouse and keyboard
 
 These helpers run on the Hyper-V host and act on the same console shown by
-VMConnect in basic session mode. They are available to clean and DVMS copies
+VMConnect in basic session mode. They are available to every test VM, with or without VMS,
 as soon as the VM is running. The guest needs no capture software. Use the
 [sign-in procedure](use.md#the-console) when the task needs the signed-in desktop.
 
-## See and control the desktop
+## A list of actions in one call
+
+`Invoke-VMDesktop.ps1` runs a text file of actions on the console in one
+elevated call, so a whole step in a window costs one UAC prompt:
+
+```text
+run notepad
+wait 3
+text Hello from the host
+key 0x41 hold 0x11
+shot after-typing
+```
+
+```powershell
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Invoke-VMDesktop.ps1' -Parameters @{
+    Name='Windows 11 Test'; ActionsPath='C:\Temp\work\actions.txt'; Folder='C:\Temp\work' }
+```
+
+| Action | Effect |
+|---|---|
+| `shot <name>` | screenshot to `<Folder>\<name>.png` |
+| `wait <seconds>` | pause |
+| `run <command line>` | Win+R, the command line, Enter |
+| `text <text>` | types the rest of the line |
+| `user <secret>`, `password <secret>` | types the user name or password of a `vm-secrets` entry; the value is never printed |
+| `key <code> [hold <code> ...]` | virtual-key codes: 13 Enter, 9 Tab, 27 Esc, 32 Space, 37-40 arrows; hold 0x10 Shift, 0x11 Ctrl, 0x12 Alt, 0x5B Windows |
+| `click`, `dblclick`, `rclick`, `move` `<x> <y>` | mouse, in pixels of a screenshot |
+| `drag <x> <y> <toX> <toY>`, `wheel <x> <y> <delta>` | drag with the left button; scroll (120 is one notch up) |
+
+End a list with `shot` and read the PNG before sending the next list: decide
+each click from what the last screenshot shows. Put `password` in a list only
+when the last screenshot shows the sign-in field it is meant for with the
+focus about to be there; it types into whatever has the focus. A failing
+action ends the run with `DESKTOP ACTIONS FAILED` and a screenshot `failed.png`.
+`NoPark=$true` keeps the VM running afterwards.
+
+## See and control the desktop from your own script
 
 In a script run through `Invoke-Elevated.ps1`, load `VM-Use.ps1` and start or
 resume the selected VM as in [Working in a VM](use.md). Keep the resulting
@@ -35,37 +71,7 @@ screen after an action changes focus and before entering sensitive input.
 A dark display can be asleep. Tap Shift and capture again. A locked desktop
 or first-sign-in privacy page needs attention before application input.
 
-## Record a demonstration
+## Record a video
 
-The host needs `ffmpeg.exe` on PATH with the libx264 encoder. The screenshot
-and mouse helpers use Windows components. For an on-demand, silent H.264 MP4:
-
-```powershell
-Save-VMUseRecording -VM $vm -Path (Join-Path $folder 'desktop.mp4') -Seconds 10
-```
-
-For an interaction, use `-AsJob` within the same wrapper call. Wait for the
-first captured frame before sending input. Choose a duration that includes
-the whole interaction and a moment to show the final state.
-
-```powershell
-$job = Save-VMUseRecording -VM $vm -Path (Join-Path $folder 'interaction.mp4') -Seconds 15 -AsJob
-try {
-    while ((Receive-Job $job -Keep -ErrorAction Stop) -notcontains 'Recording started') {
-        if ($job.State -in 'Completed','Failed','Stopped') { throw "Recorder ended: $($job.State)" }
-        Start-Sleep -Milliseconds 200
-    }
-    # Perform the requested actions on $vm here.
-    Receive-Job $job -Wait -ErrorAction Stop
-} finally {
-    Wait-Job $job | Out-Null
-    Remove-Job $job
-}
-```
-
-The default video is at most 800 pixels wide and targets 8 frames per second.
-Set `-Width` and `-FramesPerSecond` when needed. Capture preserves aspect ratio
-and repeats frames when the host samples slowly. For precise mouse targeting,
-use a full-resolution screenshot. Use `ffprobe` to check the MP4 duration and
-dimensions, then inspect a frame showing the intended result. Record only the
-requested interaction and keep sign-in credentials outside the clip.
+Recording the screen as an MP4, also while a list of actions runs, is the
+`vm-recording` skill (`Record-VMDesktop.ps1`).

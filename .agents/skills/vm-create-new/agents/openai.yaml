@@ -1,0 +1,4 @@
+interface:
+  display_name: "VM create new"
+  short_description: "Create a VM with fresh Windows from an ISO"
+  default_prompt: "Use $vm-create-new to plan a Windows Server 2022 VM from the OS images folder."

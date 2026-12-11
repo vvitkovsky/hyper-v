@@ -1,3 +1,69 @@
+Scripts refactored into eleven agent skills (.agents/skills/vm-*) - 2026-12-11.
+
+- VM-NightlyUpdate, VM-DVMS and VM-DVMS-v10 are replaced by the skills
+  vm-use, vm-recording, vm-secrets, vm-create-test, vm-create-new,
+  vm-create-template, vm-vms-license, vm-vms-install-v9/-v10 and
+  vm-vms-use-v9/-v10. Scripts take parameters only; folders and defaults come
+  from ~\.vm\settings.md, accounts from ~\.vm\secrets.json (vm-secrets).
+  scripts\install\register-skills.cmd links the skills into the user's skill
+  folders, unregister-skills.cmd removes the links. Entries below this one
+  describe the old folders.
+- All 44 scripts parse under Windows PowerShell 5.1 and are ASCII.
+- register-skills / unregister-skills: 22 junctions created (11 skills, two
+  folders), removed and created again; 25 other skills in ~\.claude\skills
+  untouched.
+- Adoption: Register-Template.ps1 for 'Windows Server 2025 Template' (03:00)
+  and 'Windows 11 Template' (02:00) in one wrapper call. Both TEMPLATE
+  REGISTERED, the start-up check of the update script passed, Show-VMs lists
+  both "ready to copy", secrets vm:<template> created. The tasks now run
+  vm-create-new\scripts\Update-VM.ps1.
+- vm-create-test: New-TestVM.ps1 made SkillTest-Clean from Windows Server
+  2025 Template (Windows Server 2025 Standard) and SkillTest-v9 from Windows
+  11 Template: TEST VM READY, own computer name, signed in on the console,
+  parking armed.
+- vm-vms-license: Set-VMSLicense.ps1 v10 and v9: MAC made static after an
+  automatic shutdown, license signed, verified and placed; both applications
+  later showed "Development license" with every line valid and the VM's MAC.
+- vm-vms-install-v10: main (2026-12-11) in SkillTest-Clean: four setups exit
+  0, four products registered, 35 of 35 Vms* services running.
+- vm-vms-install-v9: release-v9.10 (9.10.2, built 2026-12-10) in
+  SkillTest-v9: installer exit 0 after 9 min, DVMS-x64 9.10.2.0 registered,
+  D: created.
+- vm-vms-use-v10 and -v9, on the console with Invoke-VMDesktop.ps1: System
+  Manager and Spotter started and signed in with vms-default (v10 through
+  the browser's SSO page, v9 in the applications' own login windows), license
+  agreement accepted, v10 recorder added (127.0.0.1:5009), clip
+  1900x1200.wmv copied by Copy-VMSCameraClip.ps1 and added as Camera 1 with
+  the ASFSyncCapture driver, live video seen in Spotter, and
+  Test-VMSRecording.ps1 reported RECORDING for both (D:\dvr\materials written
+  within 23 s and 32 s). v10: Set-VMSBrowserPolicy.ps1 set the three Edge
+  policies; after closing every application and Edge, System Manager started
+  again without the login page and without Edge's questions. v9: the action
+  files start-spotter.txt and sign-in.txt were run as shipped. The v10
+  sign-in.txt was run with a shorter wait, before the policies existed.
+- vm-recording: Record-VMDesktop.ps1 on SkillTest-v9 with an actions file
+  and -Gif -WebP (h264 800x500, 14.6 s, 8.1 samples per second, last frame
+  shows the opened camera, GIF and WebP written), with -Seconds 6 -Width
+  1280 -FramesPerSecond 12 (3.6 samples per second, frames repeated), and an
+  existing file was refused.
+- vm-use: Park-TestVM.ps1 parked SkillTest-Clean (Saved); restoring 'clean'
+  and starting it gave a Windows without VMS, with Storage.vhdx detached but
+  still in the VM's folder; Remove-TestVM.ps1 -WhatIf, then for real, deleted
+  both SkillTest VMs and their folders. The two MS-11089 VMs were not
+  touched.
+- ~\vm-win11.cred.xml holds the same account as both vm:<template> entries,
+  so nothing was imported; the file was left.
+- Not checked: New-VM.ps1 and New-Template.ps1 beyond -Plan (no VM has been
+  built from an ISO yet; -Plan found the Windows Server 2019 ISO and its
+  Standard Desktop Experience edition), Update-VM.ps1 as a real run (the
+  first nightly runs from the new location are those of 2026-12-12),
+  Unregister-Template.ps1, Remove-TestVM.ps1 -FormerTemplate, the
+  Set-VMSecret.ps1 dialog, Import-VMSecret.ps1, Install-VMS10.ps1 with the
+  Edge policy step built in (it was added after the install and run through
+  Set-VMSBrowserPolicy.ps1), installing VMS again after a checkpoint restore,
+  playback in Spotter v9, a second camera, and whether the ASFSyncCapture
+  camera needs Server Media Foundation (it played on Windows Server 2025
+  with the feature not installed).
 License keys from Azure DevOps (VM-DVMS, VM-DVMS-v10) - 2026-12-02.
 
 - Get-DVMSLicenseKeys now reads PublicKey.xml and PrivateKey.xml from the

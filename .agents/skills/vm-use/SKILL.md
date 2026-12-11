@@ -1,70 +1,89 @@
 ---
 name: vm-use
-description: Use for Hyper-V test VM work in any session, including listing VMs, running guest commands, copying files, using the console, parking or resuming a VM, creating a clean or DVMS test VM, restoring a checkpoint, and deleting a test VM.
+description: Use for any work with a Hyper-V test VM - listing VMs and templates, running commands or copying files in a VM, signing in on its console, screenshots, mouse and keyboard, parking and resuming, restoring a checkpoint, deleting a test VM. Entry point for the other vm-* skills, which create VMs and install and use VMS in them.
 ---
 
 # Hyper-V test VMs
 
-Use this skill whenever a session involves a Hyper-V test VM. Run the
-commands from the root of the `hyper-v` checkout, including when the task
-started in another repository.
+Start here whenever a session involves a Hyper-V test VM. The scripts do the
+work; run them rather than writing the steps yourself.
 
-## Choose the operation
+`<skills>` below is the folder that holds this skill's folder. The vm-* skills
+are installed side by side and call each other's scripts.
 
-- **Inspect or select a VM.** The read-only overview lists templates, test VMs,
-  states, pending parking times and host capacity. For work on an existing VM,
-  use the one the user named or already selected. When the target is unclear,
-  show the choices and ask which VM to use.
+## Which skill
 
-  ```powershell
-  .\.agents\skills\vm-use\scripts\Invoke-Elevated.ps1 -ScriptPath .\.agents\skills\vm-use\scripts\Show-VMs.ps1
-  ```
+| Task | Skill |
+|---|---|
+| List VMs, work in a VM, console, screenshots, parking, restore, delete | this one |
+| Save or check an account (Windows or VMS) | `vm-secrets` |
+| Create a test VM from a template | `vm-create-test` |
+| Create a VM from a Windows ISO | `vm-create-new` |
+| Create, adopt or unregister a template with nightly updates | `vm-create-template` |
+| Bind a VMS license to a VM | `vm-vms-license` |
+| Install VMS in a test VM | `vm-vms-install-v9`, `vm-vms-install-v10` |
+| Sign in to VMS applications, add a virtual camera | `vm-vms-use-v9`, `vm-vms-use-v10` |
+| Record a video of a VM's screen | `vm-recording` |
 
-- **Work in an existing VM.** Read [Working in a VM](references/use.md) for
-  PowerShell Direct commands, file transfers, console sign-in, VMS accounts,
-  parking, resuming and shutdown. Honor a request to keep the VM running on
-  subsequent calls as well.
-- **Use the Windows desktop in a basic session.** By default, creation starts
-  Windows and signs in on the VM console using the saved template credential.
-  For an existing VM, follow [basic-session sign-in](references/use.md#the-console)
-  before sending input to an application. Use [Desktop helpers](references/desktop.md)
-  to inspect a PNG, move or click the mouse, drag, scroll or record a demonstration.
-- **Create a VM.** Read [Creating a test VM](references/create.md) and use
-  `New-TestVM.ps1`. A request for a VM defaults to clean Windows. Create a
-  DVMS v9 or v10 copy only when requested. Pass the ticket key when given.
-  Report the resulting state and stop after creation.
-- **Restore or delete.** Read [Resetting and deleting a VM](references/reset-delete.md).
-  Each operation needs the user's explicit request for the selected VM. The
-  initial checkpoint of a DVMS copy predates its software installation.
-
-## Run VM operations through the wrapper
+## Run every VM operation through the wrapper
 
 ```powershell
-.\.agents\skills\vm-use\scripts\Invoke-Elevated.ps1 -ScriptPath <script.ps1> -Parameters @{ Name='...' }
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<script.ps1>' -Parameters @{ Name='...' }
 ```
 
-The wrapper runs the script in Windows PowerShell 5.1. From an elevated
-session it reuses the caller's console. Otherwise, tell the user before each
-call that Windows will show a UAC prompt. After approval, the elevated
-PowerShell console stays hidden. Group the work for one step into one call.
+It runs the script elevated in Windows PowerShell 5.1, streams its output and
+returns its exit code. Unless the session is already elevated, tell the user
+first that Windows will show a UAC prompt.
 
-- The first output line gives the log path. The wrapper streams the script's
-  output and returns its exit code. Follow that log for long-running work.
-  If the caller times out, check whether the run is still active before retrying.
-- Exit code 1223 with `NOT STARTED` means the launch failed. Check the reason
-  printed by Windows. If consent was declined or timed out, ask the user
-  before retrying.
-- Scripts run non-interactively. Supply their required inputs and use absolute
-  paths inside `-Parameters`. The wrapper checks parameter names before launch.
-  If the caller is sandboxed, use its approval mechanism to run the wrapper
-  on the host.
+- Several scripts in one call need one prompt and stop at the first failure:
+  `-Steps @(@{ScriptPath='...';Parameters=@{...}}, @{ScriptPath='...'})`.
+- The first output line is the log path. Run long work in the background and
+  read that log. If the caller times out, check whether the run is still
+  active before starting it again.
+- Exit code 1223 with `NOT STARTED` means the prompt was declined or timed
+  out: ask the user before retrying.
+- Scripts ask no questions. Use absolute paths inside `-Parameters`; the
+  wrapper checks parameter names before it asks for elevation.
+
+## Look first
+
+```powershell
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Show-VMs.ps1'
+```
+
+Lists templates and whether each is ready to copy, the other VMs with state
+and pending parking, free disk space and memory, the settings and the names
+of the saved accounts. Use the VM the user named; when it is unclear, show
+the choices and ask.
+
+## Settings
+
+Folders and defaults come from `~\.vm\settings.md`, which the scripts read
+themselves and create with defaults on first use: OS images, VM folder,
+template folder, default template, VMS builds, VMS license, camera clips and
+VM hardware. Do not ask the user for a path that is in it, and change a value
+only when they ask.
+
+## Work in a VM
+
+- [Working in a VM](references/use.md): guest commands, file copies, console
+  sign-in, parking, shutdown.
+- [Desktop helpers](references/desktop.md): screenshots, mouse and keyboard
+  of the basic session. `Invoke-VMDesktop.ps1` runs a text file of such
+  actions in one call, for one UAC prompt.
+- [Resetting and deleting](references/reset-delete.md): each needs the user's
+  explicit request for that VM.
 
 ## Scope
 
-Creating a VM, installing software in one and running tests in one each need
-the user's request for that step. If a task calls for an installation or test
-the user hasn't requested, describe the proposed work and wait.
-
-Use templates only as copy sources. Leave other VMs alone. Report script
-refusals and partial results. Keep credentials, guest passwords and license
-contents out of chat, command lines, logs and repositories.
+- Creating a VM, installing software in one, running tests in one, restoring
+  a checkpoint and deleting one each need the user's request for that step.
+  When a task calls for one the user has not asked for, say what you propose
+  and wait.
+- Templates are copy sources. Never start, change or restore one; they are
+  created, registered and unregistered only through `vm-create-template` on
+  the user's request. Leave VMs the task is not about alone.
+- Never ask for a password in chat, and keep credentials, guest passwords and
+  license contents out of chat, command lines, logs and repositories.
+- Report script refusals and partial results as they are; do not work around
+  a refusal with raw Hyper-V commands.

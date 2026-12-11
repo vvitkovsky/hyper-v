@@ -1,0 +1,4 @@
+interface:
+  display_name: "VM secrets"
+  short_description: "Save and check the accounts the vm-* skills use"
+  default_prompt: "Use $vm-secrets to save the default Windows administrator for new test VMs."

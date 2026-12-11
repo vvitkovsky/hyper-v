@@ -1,0 +1,4 @@
+interface:
+  display_name: "VM create test"
+  short_description: "Create a test VM as a copy of a template"
+  default_prompt: "Use $vm-create-test to create a clean Windows Server 2025 test VM."
