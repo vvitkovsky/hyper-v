@@ -39,8 +39,8 @@ Scripts refactored into eleven agent skills (.agents/skills/vm-*) - 2026-12-11.
   folders, unregister-skills.cmd removes the links. Entries below this one
   describe the old folders, which were removed on 2026-12-11 after the
   skills had passed the checks below: no scheduled task ran a script from
-  them, their caches were moved to A:\VMs\.cache\old, their .state folders
-  and the copy of License.lic deleted.
+  them; their installer caches (19.5 GB), their .state folders and the copy
+  of License.lic were deleted.
 - All 44 scripts parse under Windows PowerShell 5.1 and are ASCII.
 - register-skills / unregister-skills: 22 junctions created (11 skills, two
   folders), removed and created again; 25 other skills in ~\.claude\skills
