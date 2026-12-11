@@ -105,7 +105,9 @@ function New-VMUnattendXml {
     # C:\Windows\Panther\unattend.xml: computer name, no first-run questions
     # and the administrator account. Passwords are in the encoded form Windows
     # Setup defines for answer files; Windows removes them once applied, and
-    # New-VM.ps1 deletes the file afterwards.
+    # New-VM.ps1 deletes the file afterwards. SkipMachineOOBE is what gets past
+    # the "enter the product key" page of an image without a key (seen with
+    # the Windows Server 2019 ISO); the VM stays unactivated.
     param(
         [Parameter(Mandatory=$true)][string]$ComputerName,
         [Parameter(Mandatory=$true)][Management.Automation.PSCredential]$Credential,
@@ -163,6 +165,8 @@ function New-VMUnattendXml {
         <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
         <HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
         <ProtectYourPC>3</ProtectYourPC>
+        <SkipMachineOOBE>true</SkipMachineOOBE>
+        <SkipUserOOBE>true</SkipUserOOBE>
       </OOBE>
       <UserAccounts>
         <AdministratorPassword><Value>$(& $encode $password 'AdministratorPassword')</Value><PlainText>false</PlainText></AdministratorPassword>$accounts

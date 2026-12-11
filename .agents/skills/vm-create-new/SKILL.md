@@ -71,6 +71,9 @@ UAC prompt will appear.
 - Windows 10 / Server 2016 or later, 64-bit. Older Windows and Linux are
   refused: every script here needs PowerShell Direct.
 - Windows is not activated. Do not look for or enter product keys.
+- When the host's `bcdboot` cannot prepare the image (a newer host with an
+  older image), the script says so and writes the boot files and boot store
+  itself. Nothing to do; the line is not an error.
 - The ISO is copied once to the cache folder (`.cache\iso` in the VM folder
   unless the `Cache folder` setting says otherwise) and reused.
 - On Windows Server the built-in Administrator gets the same password as the

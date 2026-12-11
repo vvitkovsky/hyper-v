@@ -1,3 +1,33 @@
+vm-create-new: boot files on a newer host, first-run pages - 2026-12-11.
+
+- New-VM.ps1 on a Windows 11 26300 host with the Windows Server 2019 ISO
+  (10.0.17763.3650): bcdboot failed three ways. Plain: exit 193, it wants
+  Windows\Boot\EFI_EX, which the image does not have. With /offline, and the
+  image's own bcdboot: exit 183, "Failed to create a new system store",
+  c0000035. The script now tries those three and otherwise copies the
+  image's boot files and makes the boot store itself: the entries with
+  bcdedit, the partitions through the BCD WMI provider, the system-store
+  values (KeyName, System, TreatAsSystem, as the host's own store has them)
+  through offreg.dll.
+- Why each part: bcdedit's partition=<letter> recorded the virtual disk file
+  on the host (vhd=[C:]\...), and the VM stopped with 0xc000000e at
+  winload.efi. Without the system-store values Windows setup stopped with
+  "File is not system store" and "Windows Setup could not configure Windows
+  to run on this computer's hardware". bcdboot run in the VM afterwards was
+  tried and dropped: it removed the recovery link Windows setup had added.
+- Answer file: SkipMachineOOBE and SkipUserOOBE added. Without them first-run
+  setup waited at "It's time to enter the product key".
+- Checked: New-Template.ps1 for 'Windows Server 2019 Template' printed
+  "Windows is set up: Microsoft Windows Server 2019 Standard 10.0.17763" two
+  minutes after the VM's first start, with no question and no warning, shut
+  the VM down, started it again and began installing updates. In the attempt
+  before, a store made the same way (without the settings entries) was
+  completed by Windows setup with its recovery and resume entries.
+- Not checked: the end of that run (updates, checkpoint, registration) and a
+  copy from the new template, both still to come; a host where bcdboot
+  succeeds; a client Windows ISO; an ARM64 image.
+- Not explained: on this host reg load fails for any hive file ("The
+  filename or extension is too long").
 Scripts refactored into eleven agent skills (.agents/skills/vm-*) - 2026-12-11.
 
 - VM-NightlyUpdate, VM-DVMS and VM-DVMS-v10 are replaced by the skills
@@ -7,7 +37,10 @@ Scripts refactored into eleven agent skills (.agents/skills/vm-*) - 2026-12-11.
   from ~\.vm\settings.md, accounts from ~\.vm\secrets.json (vm-secrets).
   scripts\install\register-skills.cmd links the skills into the user's skill
   folders, unregister-skills.cmd removes the links. Entries below this one
-  describe the old folders.
+  describe the old folders, which were removed on 2026-12-11 after the
+  skills had passed the checks below: no scheduled task ran a script from
+  them, their caches were moved to A:\VMs\.cache\old, their .state folders
+  and the copy of License.lic deleted.
 - All 44 scripts parse under Windows PowerShell 5.1 and are ASCII.
 - register-skills / unregister-skills: 22 junctions created (11 skills, two
   folders), removed and created again; 25 other skills in ~\.claude\skills

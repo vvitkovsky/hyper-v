@@ -154,8 +154,143 @@ try {
 
     Write-Host "Applying $($details.ImageName) to $vhd, please wait..."
     $null=Expand-WindowsImage -ImagePath $wim -Index $chosen.ImageIndex -ApplyPath "${windowsLetter}:\"
-    $bcd=& "$env:SystemRoot\System32\bcdboot.exe" "${windowsLetter}:\Windows" /s "${efiLetter}:" /f UEFI 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "bcdboot failed with exit code ${LASTEXITCODE}: $($bcd -join ' ')" }
+    # Boot files. bcdboot is the tool for it, always with /s naming the new
+    # disk's EFI partition. It can fail on a newer host: with Secure Boot and
+    # Microsoft's 2023 certificate it wants the boot files signed with that
+    # certificate (Windows\Boot\EFI_EX), which an image from before 2024 does
+    # not have ("Failure when attempting to copy boot files"); /offline skips
+    # that. On a Windows 11 26300 host every bcdboot then still failed at
+    # creating the boot store ("Failed to create a new system store",
+    # c0000035). When no bcdboot works the store is made here instead.
+    $runTool={ param($Tool,$Arguments) $ErrorActionPreference='Continue'; $text=@(& $Tool @Arguments 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }); [pscustomobject]@{Code=$LASTEXITCODE;Text=(($text -join ' ').Trim())} }
+    $efiRoot="${efiLetter}:\EFI"
+    $bootFolder="$efiRoot\Microsoft\Boot"
+    $store="$bootFolder\BCD"
+    $booted=$false; $bootErrors=@()
+    $bootArguments=@("${windowsLetter}:\Windows",'/s',"${efiLetter}:",'/f','UEFI')
+    foreach ($attempt in @(
+        @{Tool="$env:SystemRoot\System32\bcdboot.exe";Arguments=$bootArguments},
+        @{Tool="$env:SystemRoot\System32\bcdboot.exe";Arguments=$bootArguments+'/offline'},
+        @{Tool="${windowsLetter}:\Windows\System32\bcdboot.exe";Arguments=$bootArguments})) {
+        if (-not (Test-Path -LiteralPath $attempt.Tool -PathType Leaf)) { continue }
+        if (Test-Path -LiteralPath $efiRoot) { Remove-Item -LiteralPath $efiRoot -Recurse -Force }
+        $boot=& $runTool $attempt.Tool $attempt.Arguments
+        if ($boot.Code -eq 0 -and (Test-Path -LiteralPath "$bootFolder\bootmgfw.efi") -and (Test-Path -LiteralPath $store)) { $booted=$true; Write-Host "Boot files written by $($attempt.Tool)$(if ($attempt.Arguments -contains '/offline') { ' /offline' })."; break }
+        $bootErrors+="$($attempt.Tool)$(if ($attempt.Arguments -contains '/offline') { ' /offline' }): exit $($boot.Code), $($boot.Text)"
+    }
+    if (-not $booted) {
+        Write-Host "bcdboot could not write the boot files ($($bootErrors -join ' | ')). Copying the image's boot files and creating the boot store here."
+        $source="${windowsLetter}:\Windows\Boot"
+        if (-not (Test-Path -LiteralPath "$source\EFI\bootmgfw.efi")) { throw "The image has no Windows\Boot\EFI\bootmgfw.efi, so it cannot be made bootable here." }
+        if (Test-Path -LiteralPath $efiRoot) { Remove-Item -LiteralPath $efiRoot -Recurse -Force }
+        $null=New-Item -ItemType Directory -Path $bootFolder,"$efiRoot\Boot" -Force
+        Copy-Item -Path "$source\EFI\*" -Destination $bootFolder -Recurse -Force
+        foreach ($folder in 'Fonts','Resources') { if (Test-Path -LiteralPath "$source\$folder") { Copy-Item -LiteralPath "$source\$folder" -Destination $bootFolder -Recurse -Force } }
+        # The firmware of a new VM has no boot entry yet and starts this file.
+        $fallbackName=if ([int]$details.Architecture -eq 12) { 'bootaa64.efi' } else { 'bootx64.efi' }
+        Copy-Item -LiteralPath "$source\EFI\bootmgfw.efi" -Destination "$efiRoot\Boot\$fallbackName" -Force
+
+        # 1. The store and its two entries, with bcdedit (/store always names
+        #    the new disk's file).
+        $loader='{'+[guid]::NewGuid().ToString()+'}'
+        $storeSteps=@(
+            @('/createstore',$store),
+            @('/store',$store,'/create','{bootmgr}','/d','Windows Boot Manager'),
+            @('/store',$store,'/set','{bootmgr}','path','\EFI\Microsoft\Boot\bootmgfw.efi'),
+            @('/store',$store,'/set','{bootmgr}','locale',$Language),
+            @('/store',$store,'/set','{bootmgr}','timeout','30'),
+            @('/store',$store,'/create',$loader,'/d',[string]$details.ImageName,'/application','osloader'),
+            @('/store',$store,'/set',$loader,'path','\Windows\system32\winload.efi'),
+            @('/store',$store,'/set',$loader,'systemroot','\Windows'),
+            @('/store',$store,'/set',$loader,'locale',$Language),
+            @('/store',$store,'/set',$loader,'nx',$(if ("$($details.InstallationType)" -like 'Server*') { 'OptOut' } else { 'OptIn' })),
+            @('/store',$store,'/set',$loader,'bootmenupolicy','Standard'),
+            @('/store',$store,'/set','{bootmgr}','default',$loader),
+            @('/store',$store,'/set','{bootmgr}','displayorder',$loader)
+        )
+        foreach ($step in $storeSteps) {
+            $result=& $runTool "$env:SystemRoot\System32\bcdedit.exe" $step
+            if ($result.Code -ne 0) { throw "bcdedit $($step -join ' ') failed with exit code $($result.Code): $($result.Text)" }
+        }
+        # The settings entries every Windows boot store has; the VM starts
+        # without them, so a refusal is only reported.
+        $settingSteps=@(
+            @('/store',$store,'/create','{dbgsettings}'),
+            @('/store',$store,'/set','{dbgsettings}','debugtype','Local'),
+            @('/store',$store,'/create','{emssettings}'),
+            @('/store',$store,'/create','{badmemory}'),
+            @('/store',$store,'/create','{globalsettings}'),
+            @('/store',$store,'/set','{globalsettings}','inherit','{dbgsettings}','{emssettings}','{badmemory}'),
+            @('/store',$store,'/create','{hypervisorsettings}'),
+            @('/store',$store,'/create','{bootloadersettings}'),
+            @('/store',$store,'/set','{bootloadersettings}','inherit','{globalsettings}','{hypervisorsettings}'),
+            @('/store',$store,'/create','{resumeloadersettings}'),
+            @('/store',$store,'/set','{resumeloadersettings}','inherit','{globalsettings}'),
+            @('/store',$store,'/set','{bootmgr}','inherit','{globalsettings}'),
+            @('/store',$store,'/set',$loader,'inherit','{bootloadersettings}')
+        )
+        $refused=@()
+        foreach ($step in $settingSteps) {
+            $result=& $runTool "$env:SystemRoot\System32\bcdedit.exe" $step
+            if ($result.Code -ne 0) { $refused+="$($step[2..($step.Count-1)] -join ' ') ($($result.Text))" }
+        }
+        if ($refused.Count) { Write-Warning "The boot store has no standard settings entries for: $($refused -join '; ')" }
+        # 2. Where the boot manager and Windows are. bcdedit's partition=<letter>
+        #    would record the virtual disk file on this host (vhd=[C:]\...), which
+        #    the VM cannot follow (0xc000000e at winload.efi); the BCD provider
+        #    records the disk's and the partition's own identifiers.
+        $diskGuid=[string](Get-Disk -Number $disk.Number).Guid
+        $efiGuid=[string](Get-Partition -DiskNumber $disk.Number -PartitionNumber $efi.PartitionNumber).Guid
+        $windowsGuid=[string](Get-Partition -DiskNumber $disk.Number -PartitionNumber $windows.PartitionNumber).Guid
+        $storeForProvider=('\??\'+$store) -replace '\\','\\'
+        foreach ($device in @(
+            @{Id='{9dea862c-5cdd-4e70-acc1-f32b344d4795}';Type=0x11000001;Partition=$efiGuid},
+            @{Id=$loader;Type=0x11000001;Partition=$windowsGuid},
+            @{Id=$loader;Type=0x21000001;Partition=$windowsGuid})) {
+            $bcdObject=[wmi]("\\.\root\wmi:BcdObject.Id=`"$($device.Id)`",StoreFilePath=`"$storeForProvider`"")
+            $set=$bcdObject.SetQualifiedPartitionDeviceElement([uint32]$device.Type,[uint32]1,$diskGuid,$device.Partition)
+            if (-not $set.ReturnValue) { throw "The boot store did not accept the partition of entry $($device.Id)." }
+            $bcdObject.Dispose()
+        }
+        $bcdObject=$null; [gc]::Collect(); [gc]::WaitForPendingFinalizers()
+        # 3. The mark of a system store. Windows' first-run setup refuses a
+        #    store without it ("File is not system store", then "Windows Setup
+        #    could not configure Windows to run on this computer's hardware").
+        #    The store is a registry hive file; the offline registry library
+        #    changes it without loading it into this host's registry.
+        if (-not ('VMSkill.OfflineRegistry' -as [type])) {
+            Add-Type -Namespace VMSkill -Name OfflineRegistry -MemberDefinition (@(
+                '[DllImport("offreg.dll", CharSet=CharSet.Unicode)] public static extern int OROpenHive(string path, out IntPtr hive);',
+                '[DllImport("offreg.dll", CharSet=CharSet.Unicode)] public static extern int ORCreateKey(IntPtr handle, string subKey, string cls, uint options, IntPtr security, out IntPtr key, out uint disposition);',
+                '[DllImport("offreg.dll", CharSet=CharSet.Unicode)] public static extern int ORSetValue(IntPtr key, string name, uint type, byte[] data, uint length);',
+                '[DllImport("offreg.dll", CharSet=CharSet.Unicode)] public static extern int ORSaveHive(IntPtr hive, string path, uint osMajor, uint osMinor);',
+                '[DllImport("offreg.dll")] public static extern int ORCloseKey(IntPtr key);',
+                '[DllImport("offreg.dll")] public static extern int ORCloseHive(IntPtr hive);') -join "`n")
+        }
+        $registry=[VMSkill.OfflineRegistry]
+        $hive=[IntPtr]::Zero; $key=[IntPtr]::Zero; $disposition=[uint32]0; $opened=1
+        for ($try=0; $try -lt 15 -and $opened -ne 0; $try++) { if ($try) { Start-Sleep -Seconds 1 }; $opened=$registry::OROpenHive($store,[ref]$hive) }
+        if ($opened -ne 0) { throw "The new boot store could not be opened to mark it as the system store (error $opened)." }
+        $marked="$store.new"
+        try {
+            $code=$registry::ORCreateKey($hive,'Description',$null,0,[IntPtr]::Zero,[ref]$key,[ref]$disposition)
+            if ($code -ne 0) { throw "The boot store's Description key could not be opened (error $code)." }
+            $keyName=[Text.Encoding]::Unicode.GetBytes("BCD00000000`0"); $one=[BitConverter]::GetBytes([uint32]1)
+            foreach ($value in @(@{Name='KeyName';Type=1;Data=$keyName},@{Name='System';Type=4;Data=$one},@{Name='TreatAsSystem';Type=4;Data=$one})) {
+                $code=$registry::ORSetValue($key,$value.Name,[uint32]$value.Type,[byte[]]$value.Data,[uint32]$value.Data.Length)
+                if ($code -ne 0) { throw "The boot store's value $($value.Name) could not be written (error $code)." }
+            }
+            $null=$registry::ORCloseKey($key)
+            if (Test-Path -LiteralPath $marked) { Remove-Item -LiteralPath $marked -Force }
+            $code=$registry::ORSaveHive($hive,$marked,6,1)
+            if ($code -ne 0) { throw "The marked boot store could not be saved (error $code)." }
+        } finally { $null=$registry::ORCloseHive($hive) }
+        # The old file goes with its transaction logs, which do not fit the new one.
+        Get-ChildItem -LiteralPath $bootFolder -Force | Where-Object { $_.Name -like 'BCD*' -and $_.Name -ne 'BCD.new' } | Remove-Item -Force
+        Move-Item -LiteralPath $marked -Destination $store
+        if (-not (Test-Path -LiteralPath "$bootFolder\bootmgfw.efi") -or -not (Test-Path -LiteralPath $store)) { throw 'The boot files are not on the EFI partition after copying them.' }
+        Write-Host "Boot files copied ($(@(Get-ChildItem -LiteralPath $efiRoot -Recurse -File -Force).Count) files) and boot store created."
+    }
     $panther="${windowsLetter}:\Windows\Panther"
     New-Item -ItemType Directory -Path $panther -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $panther 'unattend.xml'),(New-VMUnattendXml -ComputerName $ComputerName -Credential $credential -Language $Language -TimeZone $TimeZone),(New-Object Text.UTF8Encoding($false)))
