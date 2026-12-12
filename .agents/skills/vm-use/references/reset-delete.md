@@ -23,7 +23,9 @@ and results back to the host first.
    ```
 
 2. Show the user that output and ask whether to reset. After a clear yes,
-   run the same command without `WhatIf`. Add `Start=$true` when
+   run the same command without `WhatIf`. When the user's request already
+   named this VM and asked for the reset, that is the yes: run the dry run
+   and the reset as two steps of one `-Steps` call. Add `Start=$true` when
    the VM is to be used again right away (it is started, signed in on the
    console and parking is armed). Without it the VM stays as the checkpoint
    has it, Off for a copy of a template, with no parking pending: right for
@@ -49,8 +51,11 @@ folder, with the license copy, the storage disk and the install logs.
 
 2. Show the user that output and ask whether to delete. A request to delete
    "the test VM" names one VM; it is not permission to delete others.
-3. After a clear yes, run the same command without `WhatIf`. Success is exit
-   code 0 and `Deleted VM ...`; a failure prints `DELETE FAILED: <reason>`.
+3. After a clear yes, run the same command without `WhatIf`. When the user's
+   request already named this VM and asked for its deletion, that is the
+   yes: run the dry run and the deletion as two steps of one `-Steps` call.
+   Success is exit code 0 and `Deleted VM ...`; a failure prints
+   `DELETE FAILED: <reason>`.
 
 The script refuses templates, a VM whose folder is not laid out as these
 scripts make it, and a folder that another VM also uses. Do not work around a

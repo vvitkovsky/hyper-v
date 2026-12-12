@@ -62,7 +62,16 @@ try {
         if ($Ticket) {
             $ComputerName=(ConvertTo-GuestComputerName ($TemplateName -replace '\s*\bTemplate\b',''))+'-'+($Ticket -replace '-','')
             if ($ComputerName.Length -gt 15) { $ComputerName=$ComputerName.Substring(0,15).TrimEnd('-') }
-        } else { $ComputerName=ConvertTo-GuestComputerName $Name }
+        } else {
+            $ComputerName=ConvertTo-GuestComputerName $Name -MaxLength 63
+            # A long name would be cut to its first words, which all copies of
+            # one template share: use the template's short form and the last word.
+            if ($ComputerName.Length -gt 15) {
+                $last=(@($Name -split '\s+' | Where-Object { $_ })[-1]) -replace '[^A-Za-z0-9]',''
+                $ComputerName=(ConvertTo-GuestComputerName ($TemplateName -replace '\s*\bTemplate\b',''))+$(if ($last) { '-'+$last })
+            }
+        }
+        if ($ComputerName.Length -gt 15) { $ComputerName=$ComputerName.Substring(0,15).TrimEnd('-') }
     }
     if (-not (Test-GuestComputerName $ComputerName)) { throw "'$ComputerName' is not a valid Windows computer name: up to 15 letters, digits and hyphens. Pass -ComputerName." }
     if (-not $Destination) {

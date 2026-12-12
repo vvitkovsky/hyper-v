@@ -38,6 +38,12 @@ are in this skill's `actions` folder:
     Name='<vm>'; ActionsPath='<skills>\vm-vms-use-v9\actions\start-system-manager.txt'; Folder='<scratch folder>' }
 ```
 
+There are no v9 files for the later screens yet. Each call is a UAC prompt:
+once a screenshot shows a screen, write the next several screens into one
+file with a `waitfor` before each screen's input (see
+`references/desktop.md`), and put desktop calls into the same `-Steps` call
+as `Copy-VMSCameraClip.ps1` or `Test-VMSRecording.ps1`.
+
 ## Sign in
 
 Each application has its own login window, titled with the system it logs on

@@ -26,7 +26,7 @@ Tell the user a UAC prompt will appear. A copy takes a few minutes.
 | `TemplateName` | default: the `Default template` setting. `Show-VMs.ps1` (vm-use) lists the templates and whether each is ready |
 | `Ticket` | Jira key; the VM becomes `<template name with Test for Template> <key>`, computer name like `WS2025-MS10361` |
 | `Label` | extra word in the name, for example a build |
-| `Name`, `ComputerName` | override the generated ones; a name must not contain `Template` |
+| `Name`, `ComputerName` | override the generated ones; a name must not contain `Template`. A long `Name` gives the computer name of the template's short form and the name's last word (`WS2025-E2E`) |
 | `Destination` | the VM's own folder; default `<VM folder setting>\<name>` |
 | `NoStart` | leave the copy Off |
 | `NoSignIn` | start it without signing in on the console |

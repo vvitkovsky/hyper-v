@@ -1,3 +1,50 @@
+How fast an agent works with the skills, screen checks in desktop actions - 2026-12-12.
+
+- Size: each SKILL.md is about 660 to 1,950 tokens; a VMS v10 camera task
+  reads about 9k tokens of skill text. Reading is not what costs time.
+- A fresh agent with only the skills did "a Server 2025 test VM with VMS v10,
+  a recorder, a camera from a clip, live video and recording, then delete
+  it": all succeeded, in about 25 minutes, with 18 elevated calls (18 UAC
+  prompts), 16 of them desktop calls, 17 screenshots read and one wasted
+  call. The prompts came from the desktop: no ready files for System
+  Manager's screens (9 calls), Spotter's "Redirecting... / Go to Spotter"
+  page that no text mentioned (2 calls), the overview in a call of its own,
+  and the reset/delete text asking again although the user had asked. The
+  computer name was cut to "SkillTest-Windo".
+- Changed: Invoke-VMDesktop.ps1 (and Record-VMDesktop.ps1) take
+  Values ('name=value' for {name} in the actions) and three new actions:
+  waitfor (until a pixel has a colour, else stop with failed.png), if
+  (an action only when a pixel has a colour) and pixel. vm-vms-use-v10 has
+  first-start-system-manager.txt, add-camera.txt and
+  first-start-spotter.txt, each step guarded by a waitfor on colours read
+  from the agent's screenshots; sign-in.txt now waits for the Login page
+  and types nothing elsewhere. Copy-VMSCameraClip.ps1 -List lists the clips
+  without elevation and marks names that cannot be an address. A long test
+  VM name gives a computer name of the template's short form and the last
+  word (WS2025-E2E3). The texts: one call for the v10 task, how to batch
+  screens and read a colour, Show-VMs as the first step of a real call, a
+  reset or deletion the user already asked for is the yes.
+- First live run of the new files: the camera step stopped (waitfor timed
+  out, failed.png): the recorder was still "Disconnected" when the first
+  file ended (its check matched the selected row, which is green either
+  way), and its settings arriving later closed Hardware Settings. The first
+  file now waits for the connected tree and 15 s more; add-camera.txt
+  checks the connected tree first. The rest on the same VM in one call:
+  camera added, Spotter (the redirect page came and the if line passed it)
+  showed Camera 1 live, Test-VMSRecording passed; 82 s.
+- Fresh run, one Invoke-Elevated call (one UAC prompt, 18.7 min): delete
+  the previous test VM, New-TestVM (no ComputerName: WS2025-E2E3),
+  license, Install-VMS10 (main build, 35 of 35 services, console signed
+  in), the clip, the three action files, Test-VMSRecording. Every waitfor
+  matched; the desktop part took about two minutes. Screenshots checked:
+  License Information (green ticks, the VM's MAC), the recorder connected,
+  Settings were updated after the camera, Camera 1 live with the time. The
+  VM was deleted afterwards.
+- Not checked: a fresh agent with the new texts (the measured run was
+  before them), a second camera with add-camera.txt, a console other than
+  1024x768, VMS v9 (no ready files for its later screens; its text only
+  points to batching with waitfor).
+
 The checks left open, reset of a parked VM fixed - 2026-12-12.
 
 - Import-VMSecret.ps1 (not elevated): an Export-Clixml file with a made-up

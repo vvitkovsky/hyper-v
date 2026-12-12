@@ -82,11 +82,11 @@ function Copy-VMTemplate {
     } finally { if ($mutex) { Exit-VMUpdateMutex $mutex } }
 }
 
-function ConvertTo-GuestComputerName([string]$VMName) {
+function ConvertTo-GuestComputerName([string]$VMName,[int]$MaxLength=15) {
     # 'Windows 11 Test 2' becomes 'WIN11-Test-2' and 'Windows Server 2025 Test'
     # becomes 'WS2025-Test'; Windows allows 15 characters.
     $candidate=((($VMName -replace '^\s*Windows\s*Server\s*(\d+)','WS$1') -replace '^\s*Windows\s*(\d+)','WIN$1') -replace '[^A-Za-z0-9]+','-').Trim('-')
-    if ($candidate.Length -gt 15) { $candidate=$candidate.Substring(0,15).TrimEnd('-') }
+    if ($candidate.Length -gt $MaxLength) { $candidate=$candidate.Substring(0,$MaxLength).TrimEnd('-') }
     $candidate
 }
 

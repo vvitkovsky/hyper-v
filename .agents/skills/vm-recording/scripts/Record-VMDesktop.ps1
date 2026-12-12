@@ -11,6 +11,7 @@
 #   -ActionsPath <file>     actions to perform while recording, in the format
 #                           of vm-use\scripts\Invoke-VMDesktop.ps1; their
 #                           screenshots go to the recording's folder
+#   -Values <name=value>    replaces {name} in the actions, as in Invoke-VMDesktop.ps1
 #   -HoldSeconds <n>        still time before the first and after the last
 #                           action, default 1.5
 #   -Width <pixels>         largest width of the video, default 800; the
@@ -28,6 +29,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Path,
     [ValidateRange(1,86400)][int]$Seconds,
     [string]$ActionsPath,
+    [string[]]$Values=@(),
     [ValidateRange(0,60)][double]$HoldSeconds = 1.5,
     [ValidateRange(2,8192)][int]$Width = 800,
     [ValidateRange(1,30)][int]$FramesPerSecond = 8,
@@ -71,7 +73,7 @@ try {
     $actionsFailed=$false
     if ($ActionsPath) {
         Start-Sleep -Milliseconds ([int]($HoldSeconds*1000))
-        & (Get-VMSkillScript vm-use Invoke-VMDesktop.ps1) -Name $Name -ActionsPath $ActionsPath -Folder $folder -NoPark:$NoPark
+        & (Get-VMSkillScript vm-use Invoke-VMDesktop.ps1) -Name $Name -ActionsPath $ActionsPath -Folder $folder -Values $Values -NoPark:$NoPark
         $actionsFailed=($LASTEXITCODE -ne 0)
         Start-Sleep -Milliseconds ([int]($HoldSeconds*1000))
         [IO.File]::WriteAllText($stopFile,'')

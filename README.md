@@ -86,7 +86,15 @@ other's scripts, so they are installed as a set.
   temporary disk, because a VM is not assumed to reach the build share.
 - **Elevation.** Hyper-V needs an administrator. Every script runs through
   `vm-use/scripts/Invoke-Elevated.ps1`, which shows one UAC prompt, hides the
-  elevated console and streams the output back.
+  elevated console and streams the output back. Several scripts can run as
+  steps of one call, so a whole task costs few prompts.
+- **The desktop.** `Invoke-VMDesktop.ps1` runs a file of mouse, keyboard and
+  screenshot actions on a VM's console in one call; `waitfor` lines check a
+  pixel's colour before each screen's input, so one file can walk through
+  many screens and stop with a screenshot where one is different. The VMS
+  use skills keep ready files in their `actions` folders; with those, a VMS
+  v10 test VM with a recorder, a camera and live video is one call of about
+  20 minutes.
 
 ## Requirements
 

@@ -59,8 +59,10 @@ many desktop steps, tell the user roughly how many to expect.
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Show-VMs.ps1'
 ```
 
-Lists templates with their last nightly run and whether each is ready to
-copy, the other VMs with state
+Put it first in the `-Steps` of your first real call instead of spending a
+prompt on it alone, unless you need its answer to choose that call. Lists
+templates with their last nightly run and whether each is ready to copy, the
+other VMs with state
 and pending parking, free disk space and memory, the settings and the names
 of the saved accounts. Use the VM the user named; when it is unclear, show
 the choices and ask.

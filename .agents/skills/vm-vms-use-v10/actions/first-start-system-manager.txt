@@ -1,0 +1,41 @@
+# System Manager's first start after a fresh installation, in one call:
+# signs in with vms-default, accepts the License Agreement, takes a screenshot
+# of License Information (check its green ticks and MAC), closes it and adds
+# the recorder 127.0.0.1:5009. Each step waits for its screen first, so the
+# password is typed only on the Login page; on any other screen the run stops
+# with a screenshot. Positions are for a 1024x768 console.
+run "C:\Program Files\Mirasys VMS\VAU\VAU.exe" -c systemmanager.xml -s 127.0.0.1 -p 9500
+# Login page (its green Login button)
+waitfor 90 420 614 #52a229
+click 505 446
+user vms-default
+key 9
+password vms-default
+key 13
+# License Agreement (its text box), tick "do not show again", green check
+waitfor 90 650 450 #ffffff
+click 279 483
+click 496 533
+# License Information (the MAC box)
+waitfor 60 580 604 #ffffff
+shot license-information
+click 538 659
+wait 2
+# VMS servers tab, then add
+click 50 99
+waitfor 15 150 147 #ffffff
+click 22 126
+# General Settings: Name, Address; the port 5009 is offered
+waitfor 15 560 98 #ffffff
+click 525 98
+text Recorder
+click 508 212
+text 127.0.0.1
+click 459 675
+# The recorder in the tree, then connected: its branches (General, Hardware,
+# Cameras...) replace "Disconnected". Its settings arrive a little later and
+# would close a dialog opened before them.
+waitfor 60 62 165 #4a654a
+waitfor 120 55 241 #ffffff
+wait 15
+shot recorder-added

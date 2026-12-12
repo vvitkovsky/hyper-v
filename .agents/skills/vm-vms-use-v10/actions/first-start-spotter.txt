@@ -1,0 +1,19 @@
+# Spotter Desktop's first start after System Manager was signed in: passes the
+# browser's redirect page when it stays, accepts the License Agreement and
+# opens Camera 1 live. Ends with a screenshot of the picture. Positions are
+# for a 1024x768 console.
+run "C:\Program Files\Mirasys VMS\VAU\VAU.exe" -c spotter.xml -s 127.0.0.1 -p 9500
+# Either the redirect page (Go to Spotter) or Spotter's License Agreement (Agree)
+waitfor 90 400 583 #52a229 690 562 #63cf31
+wait 5
+if 400 583 #52a229 click 504 583
+waitfor 60 690 562 #63cf31
+click 189 530
+click 708 562
+# Spotter's main window (the Cameras folder)
+waitfor 60 36 118 #ffffff
+click 18 121
+wait 2
+dblclick 85 141
+wait 12
+shot camera-1-live

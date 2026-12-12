@@ -1,7 +1,8 @@
-# ONLY when the last screenshot shows the browser's Login page at
-# https://sso.mirasys.local:9300/login with an empty Username field.
-# Positions are for a 1024x768 console with Edge maximized; take them from
-# your own screenshot when it looks different.
+# Signs in on the browser's Login page (https://sso.mirasys.local:9300/login)
+# with the saved account vms-default. It first waits for that page (its green
+# Login button) and stops without typing anything when the page is not there.
+# Positions are for a 1024x768 console with Edge as the VMS start opens it.
+waitfor 20 420 614 #52a229
 click 505 446
 user vms-default
 key 9

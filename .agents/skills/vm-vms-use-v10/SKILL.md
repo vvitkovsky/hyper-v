@@ -30,16 +30,51 @@ Service state: `Invoke-Command -VMId $vm.Id -Credential $cred { Get-Service Vms*
 After a restart the recorder, watchdog and system management services start
 about two minutes late.
 
-## The desktop in one call
+## Recorder, camera and live video in one call
+
+For a fresh installation, one elevated call (one UAC prompt) signs in, adds
+the recorder and a virtual camera, opens it live in Spotter and checks the
+recording. It can also be the end of the install call (`vm-vms-install-v10`),
+which makes the whole task one prompt. Pick the clip first, without
+administrator: `<skills>\vm-vms-use-v10\scripts\Copy-VMSCameraClip.ps1 -List`
+(the first is the default; names with spaces cannot be used).
+
+```powershell
+$vm = '<vm>'; $clip = '1900x1200.wmv'; $shots = '<existing scratch folder>'; $a = '<skills>\vm-vms-use-v10\actions'
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -Steps @(
+    @{ ScriptPath='<skills>\vm-vms-use-v10\scripts\Copy-VMSCameraClip.ps1'; Parameters=@{ Name=$vm; Clip=$clip } },
+    @{ ScriptPath='<skills>\vm-use\scripts\Invoke-VMDesktop.ps1'; Parameters=@{ Name=$vm; ActionsPath="$a\first-start-system-manager.txt"; Folder=$shots } },
+    @{ ScriptPath='<skills>\vm-use\scripts\Invoke-VMDesktop.ps1'; Parameters=@{ Name=$vm; ActionsPath="$a\add-camera.txt"; Folder=$shots; Values=@("clip=$clip") } },
+    @{ ScriptPath='<skills>\vm-use\scripts\Invoke-VMDesktop.ps1'; Parameters=@{ Name=$vm; ActionsPath="$a\first-start-spotter.txt"; Folder=$shots } },
+    @{ ScriptPath='<skills>\vm-vms-use-v10\scripts\Test-VMSRecording.ps1'; Parameters=@{ Name=$vm } })
+```
+
+It takes about three minutes. Then look at three screenshots in `$shots`:
+`license-information.png` (green ticks, the VM's MAC), `camera-saved.png`
+(the status bar says `Settings were updated`) and `camera-1-live.png` (the
+picture with the time and `Camera 1`). Each step waits for its screen
+before it types or clicks; when a screen does not come, the run stops with
+`DESKTOP ACTIONS FAILED` and `failed.png`. Then continue by hand from that
+screen with the sections below. The files are for a 1024x768 console and
+the build named at the top; a second camera with `add-camera.txt` is not
+tested.
+
+## The desktop by hand
 
 Work in the applications' windows with `Invoke-VMDesktop.ps1`; its action
-format and rules are in vm-use `references/desktop.md`. Ready action files
-are in this skill's `actions` folder:
+format and rules are in vm-use `references/desktop.md`. The other ready
+action files start an application and take a screenshot
+(`start-system-manager.txt`, `start-spotter.txt`) or sign in
+(`sign-in.txt`):
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Invoke-VMDesktop.ps1' -Parameters @{
     Name='<vm>'; ActionsPath='<skills>\vm-vms-use-v10\actions\start-system-manager.txt'; Folder='<scratch folder>' }
 ```
+
+Batch: put several screens in one action file with a `waitfor` before each
+(see `references/desktop.md`), and put desktop calls into the same `-Steps`
+call as `Copy-VMSCameraClip.ps1` or `Test-VMSRecording.ps1`.
 
 ## Sign in
 
@@ -57,12 +92,15 @@ application.
    at the screenshot.
 3. If it shows the Login page with an empty Username field, run
    `actions\sign-in.txt`. It clicks the Username field first, at its place
-   on a 1024x768 console with Edge maximized; when your screenshot differs,
-   copy the file and put your own position in its `click` line. It types the
-   saved account `vms-default` (`vm-secrets`) without printing it. Never run it on any other screen: it
-   would type the password into whatever has the focus. The browser
+   on a 1024x768 console with Edge as the VMS start opens it; when your
+   screenshot differs, copy the file and put your own positions in its
+   `waitfor` and `click` lines. It types the
+   saved account `vms-default` (`vm-secrets`) without printing it. It runs
+   only when the Login page is on the screen (it checks first). The browser
    remembers the sign-in: the other application, and later starts of either
-   (also after all of them and Edge were closed), open without the page.
+   (also after all of them and Edge were closed), open without the Login
+   page. Spotter's first start can stop on a `Redirecting...` page instead;
+   click its green `Go to Spotter` button.
 4. A **License Agreement** appears at each application's first start.
    Accepting it in test VMs is the repository owner's standing decision:
    tick "do not show again" and confirm (the green check in System Manager,

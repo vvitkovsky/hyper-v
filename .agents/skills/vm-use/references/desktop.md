@@ -38,16 +38,36 @@ shot after-typing
 | `key <code> [hold <code> ...]` | virtual-key codes: 13 Enter, 9 Tab, 27 Esc, 32 Space, 37-40 arrows; hold 0x10 Shift, 0x11 Ctrl, 0x12 Alt, 0x5B Windows |
 | `click`, `dblclick`, `rclick`, `move` `<x> <y>` | mouse, in pixels of a screenshot |
 | `drag <x> <y> <toX> <toY>`, `wheel <x> <y> <delta>` | drag with the left button; scroll (120 is one notch up) |
+| `waitfor <seconds> <x> <y> <#rrggbb> [<x> <y> <#rrggbb> ...]` | waits until one of the pixels has its colour (each channel within 12); otherwise the run stops there with `failed.png` |
+| `if <x> <y> <#rrggbb> <action>` | runs the action only when the pixel has that colour now |
+| `pixel <x> <y>` | prints the pixel's colour |
 
-End a list with `shot` and read the PNG before sending the next list: decide
-each click from what the last screenshot shows. Put `password` in a list only
-when the last screenshot shows the sign-in field it is meant for with the
-focus about to be there; it types into whatever has the focus.
+`Values=@('clip=1900x1200.wmv')` replaces `{clip}` in the lines; a `{name}`
+without a value stops the run before any action.
+
+**Do several screens in one call.** Each call is a UAC prompt, so do not
+stop after every click to look. Put a `waitfor` before each screen's input,
+on a pixel that only that screen has (a field, a button, a highlighted row),
+and the run walks through the screens as fast as they appear and stops with
+a screenshot where one does not. Take the colours from your screenshots: the
+PNG has the console's own pixels, so
+
+```powershell
+Add-Type -AssemblyName System.Drawing; $b=[Drawing.Bitmap]::new('C:\Temp\work\shot.png'); $c=$b.GetPixel(420,614); '#{0:x2}{1:x2}{2:x2}' -f $c.R,$c.G,$c.B
+```
+
+gives the value to write (no administrator needed). Pick a pixel inside a
+plain area, not on text or an edge, and check that the screen before has
+another colour there. Put `password` only after a `waitfor` on the sign-in
+screen it is meant for: it types into whatever has the focus. End the list
+with `shot` and read it.
 
 The run prints one line per action and ends with `DESKTOP ACTIONS DONE` and
 the parking time (exit 0). A failing action ends it with `DESKTOP ACTIONS
 FAILED: <reason>` (exit 1) and a screenshot `failed.png`; the actions after
 it were not performed. `NoPark=$true` keeps the VM running afterwards.
+Desktop calls can be steps of one `-Steps` call with other scripts, for
+example after an install and before a check.
 
 ## See and control the desktop from your own script
 

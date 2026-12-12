@@ -1,0 +1,33 @@
+# Adds a virtual camera in System Manager: the clip {clip} (copied first with
+# Copy-VMSCameraClip.ps1) with the ASFSyncCapture driver. Pass
+# Values @('clip=<file name>'). System Manager must show the recorder's tree
+# (after first-start-system-manager.txt). Positions are for a 1024x768 console;
+# the camera-row check covers the first four cameras.
+# The recorder connected (the Cameras icon in its tree)
+waitfor 60 55 241 #ffffff
+dblclick 100 220
+# Hardware Settings (its search box)
+waitfor 30 470 94 #ffffff
+wait 2
+click 323 610
+# Configure IP Camera (the Address field): address first, then the driver
+waitfor 30 600 348 #ffffff
+click 567 348
+text {clip}
+click 567 317
+# The Driver list is open; ASFSyncCapture is the third entry
+waitfor 10 600 336 #0079d6
+click 505 364
+wait 1
+click 496 502
+# Accept IP camera driver (its green row)
+waitfor 60 380 292 #4a654a
+click 496 464
+# The camera's row in Hardware Settings
+waitfor 30 420 188 #4a654a 420 210 #4a654a 420 232 #4a654a 420 254 #4a654a
+shot camera-added
+click 617 659
+# Hardware Settings closed, settings saved
+waitfor 60 470 94 #313031
+wait 3
+shot camera-saved

@@ -11,17 +11,30 @@
 #   -Product v9|v10    default v9
 #   -Clip <name|path>  a file of the "Camera clips" folder, or a full path;
 #                      default: the smallest .wmv in that folder
+#   -List              only list the clips, smallest (the default) first; needs
+#                      no administrator and no -Name
 #
 # Run through vm-use\scripts\Invoke-Elevated.ps1.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][string]$Name,
+    [string]$Name,
     [ValidateSet('v9','v10')][string]$Product = 'v9',
-    [string]$Clip
+    [string]$Clip,
+    [switch]$List
 )
 $ErrorActionPreference='Stop'
 $exitCode=1
 try {
+    if ($List) {
+        . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'vm-use\scripts\VM-Common.ps1')
+        $folder=Get-VMSetting 'Camera clips'
+        $clips=@(Get-ChildItem -LiteralPath $folder -Filter *.wmv -File | Sort-Object Length,Name)
+        if (-not $clips.Count) { throw "No .wmv file in $folder." }
+        Write-Host "Clips in $folder, the default first (pass the name as Clip, and as clip= in Values):"
+        foreach ($file in $clips) { Write-Host ('  {0,-40} {1,8:N1} MB{2}' -f $file.Name,($file.Length/1MB),$(if ($file.Name -notmatch '^[A-Za-z0-9._-]+$') { '  (not usable: the name must be letters, digits, dot, hyphen, underscore)' })) }
+        exit 0
+    }
+    if (-not $Name) { throw 'Give -Name, the test VM.' }
     . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'vm-use\scripts\VM-Use.ps1')
     Assert-VMAdministrator
     $recorder=if ($Product -eq 'v9') { 'C:\Program Files\DVMS\DVR' } else { 'C:\Program Files\Mirasys VMS\VmsRecorderService' }
