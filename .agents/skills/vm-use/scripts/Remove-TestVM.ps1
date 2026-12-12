@@ -14,6 +14,11 @@ param(
 $ErrorActionPreference='Stop'
 $exitCode=1
 try {
+    # Loading the Hyper-V module under -WhatIf prints a "What if" line for
+    # each alias it defines; load it first without.
+    $whatIf=$WhatIfPreference; $WhatIfPreference=$false
+    Import-Module Hyper-V -ErrorAction Stop
+    $WhatIfPreference=$whatIf
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
     $vm=Get-VMUseVM $Name
     if (@(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase | Where-Object VMId -EQ $vm.Id).Count) { throw "'$Name' is a registered template with nightly updates; this script never deletes templates." }

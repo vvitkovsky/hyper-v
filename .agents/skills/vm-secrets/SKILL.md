@@ -65,7 +65,10 @@ symbols, and not containing the user name in any letter case (for user
 A `.json` file with a machine-encrypted password (a template's
 `guest-credential.json`) is imported the same way, through
 `Invoke-Elevated.ps1` because those folders are for administrators only.
-Import and remove only when the user asks.
+Import and remove only when the user asks. Import prints `Saved '<name>'
+(user ...) from <file>` (exit 0) or `SECRET NOT IMPORTED: <reason>` (exit 1);
+remove prints `Removed '<name>'` or `There is no entry named '<name>'` (both
+exit 0). An entry is replaced without a question when the name is taken.
 
 ## In a script
 

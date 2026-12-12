@@ -20,6 +20,11 @@ param(
 $ErrorActionPreference='Stop'
 $exitCode=1
 try {
+    # Loading the Hyper-V module under -WhatIf prints a "What if" line for
+    # each alias it defines; load it first without.
+    $whatIf=$WhatIfPreference; $WhatIfPreference=$false
+    Import-Module Hyper-V -ErrorAction Stop
+    $WhatIfPreference=$whatIf
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
     $vm=Get-VMUseVM $Name
     if (@(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase | Where-Object VMId -EQ $vm.Id).Count -or $vm.Name -like '*Template*') { throw "'$Name' is a template; this script never restores templates." }
@@ -46,8 +51,13 @@ try {
     if ($PSCmdlet.ShouldProcess($vm.Name,"Restore checkpoint '$($checkpoint.Name)'")) {
         if (-not (Enter-VMUseLock $vm)) { throw "Another script is using '$Name' right now; try again when it has finished." }
         try { $null=Unregister-VMUsePark -VM $vm } catch { Write-Warning "Pending parking could not be cancelled: $($_.Exception.Message)" }
+        # A parked VM's saved state is discarded first, so the restore does not
+        # have to deal with it.
+        if ($vm.State -eq 'Saved') { Remove-VMSavedState -VM $vm }
         Restore-VMSnapshot -VMSnapshot $checkpoint -Confirm:$false
-        $vm=Get-VM -Id $vm.Id
+        # Hyper-V can report the state from before the restore for a moment.
+        $until=(Get-Date).AddSeconds(60)
+        do { $vm=Get-VM -Id $vm.Id; if ("$($vm.State)" -in 'Off','Running','Saved','Paused' -and $vm.Status -match 'Operating normally') { break }; Start-Sleep -Seconds 2 } while ((Get-Date) -lt $until)
         $state="$($vm.State)"
         if ($Start) {
             $vm=Start-VMUseVM -VM $vm

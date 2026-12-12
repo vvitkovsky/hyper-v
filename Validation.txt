@@ -1,3 +1,43 @@
+The checks left open, reset of a parked VM fixed - 2026-12-12.
+
+- Import-VMSecret.ps1 (not elevated): an Export-Clixml file with a made-up
+  account was imported, shown (OK:), removed (Removed ...), shown again
+  (MISSING:, exit 3); a text file was refused with SECRET NOT IMPORTED,
+  exit 1. Elevated: the Server 2019 template's guest-credential.json was
+  imported as skilltest-json (user dvr), shown and removed.
+- The nightly task of 'Windows Server 2019 Template', started with
+  Start-ScheduledTask so it ran as SYSTEM with its machine-encrypted
+  account: result 0, latest.json Succeeded after 3 passes, the VM Off with
+  one new 'clean' checkpoint. Show-VMs.ps1 then printed "last nightly run
+  2026-12-12 14:47: Succeeded". Not checked: the line after a failed run.
+- Unregister-Template.ps1 with WhatIf (nothing removed) and for real
+  (Unregistered ...; VM and checkpoint kept). Remove-TestVM.ps1
+  -FormerTemplate -WhatIf on it then listed the folder instead of refusing.
+  Register-Template.ps1 at 04:00 registered it again (account from
+  vm-default, start-up check passed). Unregistering removes the run logs, so
+  the overview shows "no nightly run yet" again afterwards.
+- One call of New-TestVM.ps1 (NoSignIn), Set-VMSLicense.ps1 and
+  Install-VMS10.ps1 on a copy of 'Windows Server 2025 Template', main build
+  of 2026-12-12: the license step made the MAC static, the install ended
+  VMS V10 INSTALLED, 35 of 35 services, "Console: signed in", and the Edge
+  policy step printed no warning. Reset-TestVM.ps1 -WhatIf on it listed
+  C:\Program Files\Mirasys VMS and the Storage.vhdx kept on the host
+  (VMS-Storage.ps1 attaches such a disk again, read in the source; not run).
+- Refusals, each exit 1 with its reason: reset of a template, of a missing
+  checkpoint, of a VM that does not exist; delete of a registered template
+  with -FormerTemplate; -FormerTemplate on a test VM.
+- Found and fixed: Reset-TestVM.ps1 on a parked VM printed "State: Saved"
+  although the checkpoint was taken Off (the next step read Off). It now
+  discards the saved state first and waits for the state to settle; rerun
+  on a fresh parked copy: "State: Off". Also, in a fresh process -WhatIf
+  printed "What if: ... New Alias" lines while the Hyper-V module loaded;
+  Reset-TestVM.ps1 and Remove-TestVM.ps1 load it without WhatIf first (no
+  such line afterwards, checked without elevation only).
+- Still not checked: a client (Windows 10/11) ISO and ARM64 with
+  New-VM.ps1, a host where bcdboot succeeds, Install-VMS9.ps1 since the text
+  changes, and the nightly runs of the two older templates (both nights so
+  far were missed while the host was off).
+
 Second read-through, Reset-TestVM, Server 2019 template from the ISO - 2026-12-12.
 
 - Why the build of 2026-12-11 was lost: the host went down without a clean
