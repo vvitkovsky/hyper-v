@@ -33,7 +33,7 @@ work in Claude Code and in Codex.
 | [`vm-secrets`](.agents/skills/vm-secrets/SKILL.md) | Named accounts in `~\.vm\secrets.json`, encrypted for the Windows user; passwords are typed into a Windows dialog and never reach the agent |
 | [`vm-create-test`](.agents/skills/vm-create-test/SKILL.md) | A test VM copied from a template: own disks and computer name, started, signed in |
 | [`vm-create-new`](.agents/skills/vm-create-new/SKILL.md) | A VM with fresh Windows from an ISO: default administrator, all updates, checkpoint `clean` |
-| [`vm-create-template`](.agents/skills/vm-create-template/SKILL.md) | A template from an ISO or an existing VM, with a nightly task that installs Windows updates and refreshes `clean` |
+| [`vm-create-template`](.agents/skills/vm-create-template/SKILL.md) | A template from an ISO or an existing VM, with a nightly task that installs Windows updates and refreshes `clean`; compacting its disk |
 | [`vm-vms-license`](.agents/skills/vm-vms-license/SKILL.md) | A VMS license bound to the VM's MAC address, placed where v9 or v10 reads it |
 | [`vm-vms-install-v9`](.agents/skills/vm-vms-install-v9/SKILL.md) | VMS v9 installed silently in a test VM |
 | [`vm-vms-install-v10`](.agents/skills/vm-vms-install-v10/SKILL.md) | VMS v10 installed with its four product setups in a test VM |
@@ -73,6 +73,9 @@ other's scripts, so they are installed as a set.
   `HyperVNightlyUpdate-<VM ID>` runs as SYSTEM, so its account is also kept
   machine-encrypted in `.agents/skills/vm-create-template/.state/<VM ID>`,
   with the run logs. Nothing else starts, changes or deletes a template.
+  Its disk file only grows; `Optimize-Template.ps1` compacts it on the
+  user's request. A copy starts from the template's `clean` checkpoint, also
+  when an update run that did not finish left changes after it.
 - **A test VM** is an independent copy in its own folder with its own
   computer name and a `clean` checkpoint. One that goes unused for 10 minutes
   is parked (state saved, memory freed) by a one-time task `VMUsePark-<VM ID>`

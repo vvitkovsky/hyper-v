@@ -1,6 +1,6 @@
 ---
 name: vm-create-template
-description: Create a Hyper-V template VM from a Windows ISO and register a nightly Windows scheduled task that installs Windows updates and refreshes its "clean" checkpoint; also adopt an existing VM as a template, change its update time, or unregister it. Use when the user asks for a new template, for nightly updates of a template, or when a template is reported as not registered. Test VMs are copied from templates with vm-create-test.
+description: Create a Hyper-V template VM from a Windows ISO and register a nightly Windows scheduled task that installs Windows updates and refreshes its "clean" checkpoint; also adopt an existing VM as a template, change its update time, compact its disk, or unregister it. Use when the user asks for a new template, for nightly updates of a template, for a smaller template, or when a template is reported as not registered. Test VMs are copied from templates with vm-create-test.
 ---
 
 # Templates with nightly updates
@@ -82,6 +82,33 @@ template can be several days behind; that is expected, not a fault. A run's log 
 `<skills>\vm-create-template\.state\<VM ID>\Logs` (administrators only):
 `latest.json` has the state and message of the last run. A template that is
 Running at night is being updated; leave it.
+
+## Make a template smaller
+
+A template's disk file only grows: space Windows frees inside it stays in the
+file, and every nightly update is merged into it. Compact it when the user
+asks, at a time no nightly update runs:
+
+```powershell
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-create-template\scripts\Optimize-Template.ps1' -Parameters @{ VMName='Windows 11 Template'; WhatIf=$true }
+```
+
+The `WhatIf` run prints the disks, the changes after the checkpoint and the
+free space needed. Without `WhatIf` it puts the template back to its
+checkpoint, merges the checkpoint into the disk, compacts the disk and takes
+`clean` again; what is on the disk does not change. About a minute per
+template. Several templates can be steps of one call. How much it frees
+varies: a Windows Server 2025 disk went from 38.1 to 27.5 GB, a Windows 11
+disk did not get smaller.
+
+- Changes after the checkpoint, left by an update run that did not finish,
+  make it stop. Show the user their size; after a clear yes, run it with
+  `DiscardChanges=$true`. The next nightly update installs again what they
+  held.
+- Exit 0 and `TEMPLATE COMPACTED: <name>, disk files <before> GB -> <after>
+  GB`. Exit 1 and `TEMPLATE NOT COMPACTED: <reason>`; when it says the
+  checkpoint was already merged, a copy of the disk as it was is kept beside
+  it (`.before-compact`): report both lines and leave the template alone.
 
 ## Unregister or delete
 

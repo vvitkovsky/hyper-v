@@ -62,6 +62,10 @@ function Copy-VMTemplate {
         Assert-InDestination $copy.ConfigurationLocation
         $copiedSnapshots=@(Get-VMSnapshot -VM $copy)
         if ($copiedSnapshots.Count -ne $checkpoints.Count -or @($copiedSnapshots | Where-Object Name -EQ $CheckpointName).Count -ne 1) { throw 'Imported checkpoint tree does not match the template.' }
+        # The copy starts from the checkpoint, not from the template's current
+        # state: an update run that did not finish leaves changes after it.
+        Restore-VMSnapshot -VMSnapshot @($copiedSnapshots | Where-Object Name -EQ $CheckpointName)[0] -Confirm:$false
+        $copy=Get-VM -Id $copy.Id
         $drives=@(Get-VMHardDiskDrive -VM $copy)
         foreach ($snapshot in $copiedSnapshots) { $drives+=@(Get-VMHardDiskDrive -VMSnapshot $snapshot) }
         if (-not $drives.Count) { throw 'Imported VM has no virtual disks.' }

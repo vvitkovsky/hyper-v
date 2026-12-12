@@ -1,3 +1,34 @@
+Smaller templates: Optimize-Template.ps1, copies start from the checkpoint - 2026-12-12.
+
+- Measured the three templates with their disks mounted read-only on the
+  host: Windows 11 41.5 GB of files, 30 GB used inside; Windows Server 2019
+  22.9 GB, 15 GB; Windows Server 2025 51.7 GB, 20 GB, of which 13.6 GB were
+  changes after 'clean' left by the update run of 2026-12-11 (from the old
+  checkout) that did not refresh the checkpoint.
+- Found: a copy took the template's current state, not its checkpoint, so
+  copies of Windows Server 2025 since 2026-12-11 had those changes.
+  Copy-VMTemplate now restores the copy to the checkpoint right after the
+  import. Checked: a copy of that template was 38.1 GB (not 51.7) and booted
+  with its new computer name.
+- New vm-create-template\scripts\Optimize-Template.ps1. Tested twice on a
+  SkillTest copy renamed to a template: WhatIf, compaction, the copy kept
+  while compacting is removed, the VM boots with its renamed state, changes
+  after the checkpoint are refused and then discarded with -DiscardChanges,
+  a running VM is refused. The first run found that Hyper-V reports the old
+  disk path for some seconds after a restore or a checkpoint; the script
+  now reads again. A second compaction of the same disk freed 6 GB more
+  than the first (33.7 -> 27.6 GB), so it repeats until a pass frees less
+  than 256 MB. Defragmenting free space inside Windows before compacting
+  freed only 1.5 GB more and was left out.
+- Run on the templates, one call: Windows Server 2019 22.9 -> 22.2 GB,
+  Windows 11 41.5 -> 41.5 GB (one pass freed nothing; not investigated),
+  Windows Server 2025 51.7 -> 27.5 GB with -DiscardChanges. Show-VMs: all
+  three ready to copy. A new copy of Windows Server 2025 (27.5 GB) was made,
+  renamed, started and signed in, then deleted.
+- Not checked: the next nightly run on a compacted template (the first is
+  tonight), why the Windows 11 disk frees nothing, a template with more than
+  one disk.
+
 VMS v9 action files, also - 2026-12-12.
 
 - Walked System Manager and Spotter of release-v9.10 (9.10.2, installer of
