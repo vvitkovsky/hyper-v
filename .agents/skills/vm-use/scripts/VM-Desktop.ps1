@@ -195,6 +195,7 @@ function Invoke-VMUseDesktopActions {
         [pscustomobject]@{ Index = -1; Seen = $seen }
     }
     $script:desktopSource = $null
+    $script:desktopLastIf = $false
     $run = {
         param([string]$Action, [string]$Label)
         $verb, $rest = $Action -split '\s+', 2
@@ -220,8 +221,15 @@ function Invoke-VMUseDesktopActions {
             'if' {
                 if ($words.Count -lt 4) { throw "Action ${Label}: if x y #rrggbb <action>." }
                 $found = & $probe @($words[0..2]) "Action $Label"
-                if ($found.Index -eq 0) { & $run (($words | Select-Object -Skip 3) -join ' ') "$Label (if)" }
+                $script:desktopLastIf = ($found.Index -eq 0)
+                if ($script:desktopLastIf) { & $run (($words | Select-Object -Skip 3) -join ' ') "$Label (if)" }
                 else { Write-Host "$Label if: no match ($($found.Seen -join '')), skipped" }
+            }
+            'also' {
+                # Runs only when the last if matched, so one if can have several actions.
+                if (-not $rest) { throw "Action ${Label}: also <action>." }
+                if ($script:desktopLastIf) { & $run $rest "$Label (also)" }
+                else { Write-Host "$Label also: skipped" }
             }
             'pixel' {
                 if (-not $script:desktopSource) { $script:desktopSource = Get-VMUseFrameSource -VM $VM }
@@ -259,7 +267,7 @@ function Invoke-VMUseDesktopActions {
             default { throw "Action ${Label}: '$verb' is not an action. See the top of Invoke-VMDesktop.ps1." }
         }
         # Give the guest a moment to react before the next input.
-        if ($verb -notin 'shot', 'wait', 'waitfor', 'if', 'pixel') { Start-Sleep -Milliseconds 400 }
+        if ($verb -notin 'shot', 'wait', 'waitfor', 'if', 'also', 'pixel') { Start-Sleep -Milliseconds 400 }
     }
     $index = 0
     foreach ($action in $actions) { $index++; & $run $action "$index" }

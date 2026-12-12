@@ -1,0 +1,37 @@
+# System Manager's first start after a fresh installation, in one call:
+# signs in with vms-default, accepts the License Agreement, takes a screenshot
+# of License Information (check its green ticks and MAC), closes it and opens
+# the VMS servers tab, where the installation's recorder is already listed.
+# Each step waits for its screen first; on any other screen the run stops
+# with a screenshot. Positions are for a 1280x800 console (Windows 11).
+run "C:\Program Files\DVMS\VAU\Vau.exe" -c systemmanager.xml -s 127.0.0.1
+# Login window (the green tick of "Maintenance and Support Agreement is
+# valid"). Not a white field: the launcher's own window can come first.
+# Right after the installation the launcher can say "System Manager start
+# failed: Failed to login to the server" (its red icon): the server is not
+# ready yet. Then Exit, wait and start once more.
+waitfor 120 407 473 #187910 413 364 #ef2429
+if 413 364 #ef2429 click 822 399
+also wait 30
+also run "C:\Program Files\DVMS\VAU\Vau.exe" -c systemmanager.xml -s 127.0.0.1
+waitfor 120 407 473 #187910
+wait 1
+click 672 504
+user vms-default
+key 9
+password vms-default
+key 13
+# License Agreement (its text box), tick "do not show again", green check
+waitfor 90 640 462 #ffffff
+click 407 499
+click 624 549
+# License Information (the MAC box)
+waitfor 60 580 630 #ffffff
+shot license-information
+click 538 691
+wait 2
+# VMS servers tab: the recorder, connected (the Cameras icon in its tree)
+click 50 99
+waitfor 60 56 265 #ffffff
+wait 3
+shot recorder

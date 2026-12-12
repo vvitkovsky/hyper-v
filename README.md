@@ -93,8 +93,8 @@ other's scripts, so they are installed as a set.
   pixel's colour before each screen's input, so one file can walk through
   many screens and stop with a screenshot where one is different. The VMS
   use skills keep ready files in their `actions` folders; with those, a VMS
-  v10 test VM with a recorder, a camera and live video is one call of about
-  20 minutes.
+  test VM with a camera and live video (v9 or v10) is one call of about 20
+  minutes.
 
 ## Requirements
 

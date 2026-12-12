@@ -25,6 +25,8 @@
 #                                to the screen it was written for.
 #   if <x> <y> <#rrggbb> <action>   runs the action only when the pixel has
 #                                that colour now
+#   also <action>                runs the action only when the last if matched
+#                                (several actions for one if)
 #   pixel <x> <y>                prints the pixel's colour, for writing checks
 #   run <command line>           Win+R, the command line, Enter
 #   text <text>                  types the rest of the line

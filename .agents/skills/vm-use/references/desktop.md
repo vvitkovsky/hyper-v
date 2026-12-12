@@ -40,6 +40,7 @@ shot after-typing
 | `drag <x> <y> <toX> <toY>`, `wheel <x> <y> <delta>` | drag with the left button; scroll (120 is one notch up) |
 | `waitfor <seconds> <x> <y> <#rrggbb> [<x> <y> <#rrggbb> ...]` | waits until one of the pixels has its colour (each channel within 12); otherwise the run stops there with `failed.png` |
 | `if <x> <y> <#rrggbb> <action>` | runs the action only when the pixel has that colour now |
+| `also <action>` | runs the action only when the last `if` matched (several actions for one screen, such as closing an error and starting again) |
 | `pixel <x> <y>` | prints the pixel's colour |
 
 `Values=@('clip=1900x1200.wmv')` replaces `{clip}` in the lines; a `{name}`
@@ -58,7 +59,10 @@ Add-Type -AssemblyName System.Drawing; $b=[Drawing.Bitmap]::new('C:\Temp\work\sh
 
 gives the value to write (no administrator needed). Pick a pixel inside a
 plain area, not on text or an edge, and check that the screen before has
-another colour there. Put `password` only after a `waitfor` on the sign-in
+another colour there. Before typing, prefer a colour only that screen has
+(a coloured button or icon) to a white field: a loading window you have not
+seen, such as an application's first-start download, can be white at that
+place too. Put `password` only after a `waitfor` on the sign-in
 screen it is meant for: it types into whatever has the focus. End the list
 with `shot` and read it.
 

@@ -1,3 +1,43 @@
+VMS v9 action files, also - 2026-12-12.
+
+- Walked System Manager and Spotter of release-v9.10 (9.10.2, installer of
+  2026-12-11) on a copy of 'Windows 11 Template' (1280x800 console) with
+  13 desktop calls, reading a check colour on each screen from its
+  screenshot. vm-vms-use-v9 now has first-start-system-manager.txt (sign
+  in, agreement, License Information, the recorder), add-camera.txt
+  ({clip}) and first-start-spotter.txt (sign in, agreement, the profile,
+  Camera 1 live), and the skill text has the one-call path.
+- First fresh run in one call: System Manager, the camera and its save
+  passed; Spotter's logon check (a white field) matched after 1.5 s on a
+  window that was not the logon, probably the launcher's first-start
+  download window, and the sign-in went to it: nothing of it was visible
+  afterwards and Spotter did not start. The logon checks are now a
+  coloured element only that window has (System Manager: the green tick of
+  "Maintenance and Support Agreement is valid"; Spotter: the Continue
+  button), and desktop.md says to prefer such a colour before typing.
+- Second fresh run: right after the installation the launcher said "System
+  Manager start failed: Failed to login to the server" (the server was not
+  ready yet; the earlier runs did not see it). The check stopped the run
+  without typing. New action also <action> (runs when the last if
+  matched; checked with stand-ins for the screen, no VM): the System
+  Manager file now closes that message, waits 30 s and starts again once.
+  On the same VM, with the message still open: it did so, signed in, and
+  the camera step passed. Spotter's logon then opened behind the maximized
+  System Manager (its taskbar button flashing) and the check timed out;
+  the Spotter file now shows the desktop (Win+D) first. Rerun: Spotter
+  signed in, Camera 1 live with the time, Test-VMSRecording passed.
+- Third fresh run, one Invoke-Elevated call (one UAC prompt, 20 min):
+  delete the previous VM, New-TestVM, license, Install-VMS9 (9.10.2),
+  the clip, the three action files, Test-VMSRecording. Every check
+  matched (the launcher message did not come this time; if and also were
+  skipped). Spotter's profile took 161 s of the 180 allowed, so the limit
+  is now 300 s. Screenshots checked: License Information (green ticks,
+  the VM's MAC), Settings were updated, Camera 1 live with the time. The
+  VM was deleted afterwards.
+- Not checked: v9 on a Windows Server template (other console size), a
+  second camera, the launcher message for Spotter, the retry when the
+  second start fails too (the run then stops with failed.png).
+
 How fast an agent works with the skills, screen checks in desktop actions - 2026-12-12.
 
 - Size: each SKILL.md is about 660 to 1,950 tokens; a VMS v10 camera task

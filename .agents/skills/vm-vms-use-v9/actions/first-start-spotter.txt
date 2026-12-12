@@ -1,0 +1,29 @@
+# Spotter's first start: signs in with vms-default, accepts the License
+# Agreement, waits for the profile ("99% Constructing profile" took one to
+# three minutes) and opens Camera 1 live. Ends with a screenshot of the picture.
+# Positions are for a 1280x800 console (Windows 11).
+# Show the desktop first: started while System Manager is in front, Spotter's
+# windows open behind it (its taskbar button flashes).
+key 0x44 hold 0x5B
+wait 2
+run "C:\Program Files\DVMS\VAU\Vau.exe" -c spotter.xml -s 127.0.0.1
+# Logon window (its pale green Continue button). Not a white field: on the
+# first start the launcher's own window comes first, and input there ends it.
+waitfor 120 740 478 #63865a
+wait 1
+click 517 399
+user vms-default
+key 9
+password vms-default
+key 13
+# License Agreement (its green Agree button)
+waitfor 120 808 570 #426539
+click 316 546
+click 836 579
+# The main window with its tree loaded (the white search box)
+waitfor 300 140 62 #ffffff
+click 18 121
+wait 2
+dblclick 85 141
+wait 12
+shot camera-1-live

@@ -48,7 +48,9 @@ its wrapper, log and scope rules apply here.
    license template). For a new VM, put `New-TestVM.ps1` (`vm-create-test`)
    first in the same `-Steps`, with `Name=$name`, the template or ticket and
    `NoSignIn=$true`: the license step restarts a new copy anyway, so one call
-   and one prompt do all three.
+   and one prompt do all three. To add a camera and live video too, append
+   the steps of `vm-vms-use-v9` ("Camera and live video in one call"): the
+   whole task is then one prompt.
 
 | Parameter | Meaning |
 |---|---|

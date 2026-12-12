@@ -27,22 +27,51 @@ commands and the console.
 
 Service state: `Invoke-Command -VMId $vm.Id -Credential $cred { Get-Service DVRServer,SMServer,WDServer }`.
 
-## The desktop in one call
+## Camera and live video in one call
+
+For a fresh installation, one elevated call (one UAC prompt) signs in, adds
+a virtual camera, opens it live in Spotter and checks the recording. It can
+also be the end of the install call (`vm-vms-install-v9`), which makes the
+whole task one prompt. Pick the clip first, without administrator:
+`<skills>\vm-vms-use-v9\scripts\Copy-VMSCameraClip.ps1 -List` (the first is
+the default; names with spaces cannot be used).
+
+```powershell
+$vm = '<vm>'; $clip = '1900x1200.wmv'; $shots = '<existing scratch folder>'; $a = '<skills>\vm-vms-use-v9\actions'
+& '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -Steps @(
+    @{ ScriptPath='<skills>\vm-vms-use-v9\scripts\Copy-VMSCameraClip.ps1'; Parameters=@{ Name=$vm; Clip=$clip } },
+    @{ ScriptPath='<skills>\vm-use\scripts\Invoke-VMDesktop.ps1'; Parameters=@{ Name=$vm; ActionsPath="$a\first-start-system-manager.txt"; Folder=$shots } },
+    @{ ScriptPath='<skills>\vm-use\scripts\Invoke-VMDesktop.ps1'; Parameters=@{ Name=$vm; ActionsPath="$a\add-camera.txt"; Folder=$shots; Values=@("clip=$clip") } },
+    @{ ScriptPath='<skills>\vm-use\scripts\Invoke-VMDesktop.ps1'; Parameters=@{ Name=$vm; ActionsPath="$a\first-start-spotter.txt"; Folder=$shots } },
+    @{ ScriptPath='<skills>\vm-vms-use-v9\scripts\Test-VMSRecording.ps1'; Parameters=@{ Name=$vm } })
+```
+
+It takes five to eight minutes. Then look at three screenshots in `$shots`:
+`license-information.png` (green ticks, the VM's MAC), `camera-saved.png`
+(the status bar says `Settings were updated`) and `camera-1-live.png` (the
+picture with the time and `Camera 1`). Each step waits for its screen
+before it types or clicks; when a screen does not come, the run stops with
+`DESKTOP ACTIONS FAILED` and `failed.png`. Then continue by hand from that
+screen with the sections below. The files are for the 1280x800 console of a
+Windows 11 test VM and the build named at the top; a second camera with
+`add-camera.txt` is not tested.
+
+## The desktop by hand
 
 Work in the applications' windows with `Invoke-VMDesktop.ps1`; its action
-format and rules are in vm-use `references/desktop.md`. Ready action files
-are in this skill's `actions` folder:
+format and rules are in vm-use `references/desktop.md`. The other ready
+action files start an application and take a screenshot
+(`start-system-manager.txt`, `start-spotter.txt`) or sign in
+(`sign-in.txt`):
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Invoke-VMDesktop.ps1' -Parameters @{
     Name='<vm>'; ActionsPath='<skills>\vm-vms-use-v9\actions\start-system-manager.txt'; Folder='<scratch folder>' }
 ```
 
-There are no v9 files for the later screens yet. Each call is a UAC prompt:
-once a screenshot shows a screen, write the next several screens into one
-file with a `waitfor` before each screen's input (see
-`references/desktop.md`), and put desktop calls into the same `-Steps` call
-as `Copy-VMSCameraClip.ps1` or `Test-VMSRecording.ps1`.
+Batch: put several screens in one action file with a `waitfor` before each
+(see `references/desktop.md`), and put desktop calls into the same `-Steps`
+call as `Copy-VMSCameraClip.ps1` or `Test-VMSRecording.ps1`.
 
 ## Sign in
 
@@ -53,7 +82,11 @@ the focus in Username.
 1. Run `actions\start-system-manager.txt` (or `start-spotter.txt`) and look
    at the screenshot. The first start of an application takes up to a minute
    (it is downloaded from the server first); Spotter's first sign-in stays at
-   "99% Constructing profile" for about another minute.
+   "99% Constructing profile" for one to three minutes more. Start Spotter
+   with the desktop shown (Win+D, `key 0x44 hold 0x5B`): started while
+   System Manager is in front, its windows open behind it. Right after an
+   installation the launcher can say "Failed to login to the server": the
+   server is not ready yet; close it, wait half a minute and start again.
 2. If it shows the login window with the caret in Username, run
    `actions\sign-in.txt`. It types the saved account `vms-default`
    (`vm-secrets`) without printing it. Never run it on any other screen: it
