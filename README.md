@@ -28,7 +28,7 @@ work in Claude Code and in Codex.
 
 | Skill | What it does |
 |---|---|
-| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Lists VMs, runs commands and copies files in a VM, signs in on its console, screenshots, mouse, keyboard, parking, checkpoint restore, deletion |
+| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Lists VMs, runs commands and copies files in a VM, signs in on its console, screenshots, mouse, keyboard, parking, reset to `clean`, deletion |
 | [`vm-recording`](.agents/skills/vm-recording/SKILL.md) | A video of a VM's screen: MP4 for a time or while a list of actions runs, checked, with optional GIF or WebP |
 | [`vm-secrets`](.agents/skills/vm-secrets/SKILL.md) | Named accounts in `~\.vm\secrets.json`, encrypted for the Windows user; passwords are typed into a Windows dialog and never reach the agent |
 | [`vm-create-test`](.agents/skills/vm-create-test/SKILL.md) | A test VM copied from a template: own disks and computer name, started, signed in |
@@ -76,7 +76,11 @@ other's scripts, so they are installed as a set.
 - **A test VM** is an independent copy in its own folder with its own
   computer name and a `clean` checkpoint. One that goes unused for 10 minutes
   is parked (state saved, memory freed) by a one-time task `VMUsePark-<VM ID>`
-  and resumed at the next use.
+  and resumed at the next use. `Reset-TestVM.ps1` takes it back to `clean`
+  and `Remove-TestVM.ps1` deletes it, each on the user's request.
+- **The nightly run** is skipped when the host is off or asleep without wake
+  timers, and is not caught up in the daytime. `Show-VMs.ps1` shows each
+  template's last run.
 - **VMS** needs a license bound to the VM's MAC address, which is made static,
   and a second disk `D:` for recordings. The installers reach the VM on a
   temporary disk, because a VM is not assumed to reach the build share.

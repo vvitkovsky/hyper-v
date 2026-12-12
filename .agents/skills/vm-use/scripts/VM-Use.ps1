@@ -59,6 +59,14 @@ function Get-VMUseTemplates {
             if (@(Get-VM | Where-Object Name -EQ $vm.Name).Count -ne 1) { $problems+='another VM has the same name' }
         }
         if (-not $installation) { $problems+='it is not registered as a template (vm-create-template, Register-Template.ps1)' }
+        # The last nightly run: a night the host was off is skipped, not caught up.
+        $lastRun=$null
+        if ($installation) {
+            $latest=Join-Path $installation.Root 'Logs\latest.json'
+            if (Test-Path -LiteralPath $latest) {
+                try { $saved=Get-Content -LiteralPath $latest -Raw | ConvertFrom-Json; $lastRun=[pscustomobject]@{Started=[datetime]$saved.Started;State=[string]$saved.State;Message=[string]$saved.Message} } catch { }
+            }
+        }
         [pscustomobject]@{
             # The scripts find a template by its current name.
             Name=$candidate.Name
@@ -71,6 +79,7 @@ function Get-VMUseTemplates {
             Ready=(-not $problems.Count)
             Problems=($problems -join '; ')
             CredentialPath=$credentialPath
+            LastRun=$lastRun
         }
     }
 }

@@ -18,7 +18,10 @@ ask the user before installing them (`winget install Gyan.FFmpeg`).
 
 Prepare first, outside the clip: start the application, sign in, and bring
 the screen to the starting state with `vm-use` (`Invoke-VMDesktop.ps1`),
-checking a screenshot. Then record in one call, one UAC prompt:
+checking a screenshot. For a VMS application follow `vm-vms-use-v9` or
+`vm-vms-use-v10`: `C:\Program Files\DVMS` in the VM means v9,
+`C:\Program Files\Mirasys VMS` means v10. Then record in one call, one UAC
+prompt:
 
 ```powershell
 # while actions run: the recording ends when they are done
@@ -52,6 +55,8 @@ RECORDING SAVED: C:\Temp\work\demo.mp4
   Video:      h264, 800x500, 14.6 s, 0.1 MB
   Capture:    Sampled 117 frames in 14.5 s (8.1 per second), wrote 117 at 8 per second
   Last frame: C:\Temp\work\demo.last.png
+  Also:       C:\Temp\work\demo.gif (0.9 MB)
+  VM state:   Running, parks at 14:32 unless used
 ```
 
 - Exit 0, `RECORDING SAVED`: the file was checked with ffprobe. Look at the

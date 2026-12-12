@@ -1,3 +1,56 @@
+Second read-through, Reset-TestVM, Server 2019 template from the ISO - 2026-12-12.
+
+- Why the build of 2026-12-11 was lost: the host went down without a clean
+  shutdown at 16:31 (Kernel-Power 41, no bugcheck, no dump) during update
+  pass 5. The VM's configuration was in C:\WINDOWS\system32\Resources\<name>
+  because New-VM.ps1 reused $folder as a loop variable in the boot-file step
+  and so overwrote -Folder with 'Resources' (PowerShell variables ignore
+  letter case). Fixed: the loop variable is renamed, and -Folder must be a
+  full path (C:\..., \\server\...). Checked with a scan of every script for
+  a variable assigned under a parameter's name: none other. The leftover VM
+  entry and the folders under System32 were removed.
+- New-Template.ps1 'Windows Server 2019 Template' at 04:00, from the cached
+  ISO: bcdboot failed as before, the script wrote the boot files itself,
+  Windows was set up about two minutes after the first start, 11 update
+  passes (two restarts of Windows during a pass were repeated), checkpoint
+  'clean', registered, TEMPLATE READY, 13:20 to 13:53. The VM's files are in
+  C:\VMs\Windows Server 2019 Template. Its first nightly run (04:00 on
+  2026-12-13) is not checked.
+- One elevated call of seven steps on a copy of it: New-TestVM.ps1 (TEST VM
+  READY, signed in), Invoke-VMDesktop.ps1 with "shot desk" twice (desk.png,
+  desk-2.png, the signed-in desktop), Show-VMs.ps1, Reset-TestVM.ps1 with
+  WhatIf (nothing changed), with Start (VM RESET, running, signed in,
+  parking armed), without Start (VM RESET, Off), Remove-TestVM.ps1 (deleted).
+  Not checked: Reset-TestVM.ps1 on a Saved VM, on a VM with VMS (the line
+  listing installed VMS), and its refusals.
+- Show-VMs.ps1 shows each template's last nightly run. Both nightly tasks
+  were skipped on 2026-12-12 (Task Scheduler 153, missed its schedule: the
+  host was off); that is by design (StartWhenAvailable off) and is now said
+  in vm-create-template and README.md. Checked: the overview printed "no
+  nightly run yet (registered ..., start-up check passed)" for all three
+  templates. Not checked: the lines after a successful or failed run.
+- Second read-through by an agent (six tasks walked through the texts, then
+  against the scripts): 28 findings, each checked against the script source
+  before a change. Changed: reset is a script now (Reset-TestVM.ps1) instead
+  of a snippet that always started the VM; "read vm-use first" in the six
+  skills that lacked it; what vms-default is and a check for it before
+  installing VMS; create, license and install in one call; the Console line
+  of the install results; "Install logs" in the VM's own folder; how to keep
+  a VM running (cancel versus start with -NoPark, re-armed by later scripts);
+  the helper signatures; when a background run has ended; the UAC prompt as
+  the same Windows user and one prompt per desktop call; the ASCII limit of
+  passwords and scripts; the dialog's wait and result lines in vm-secrets;
+  the Park, Unregister, recording and camera-clip result lines; how long
+  Test-VMSRecording.ps1 takes; the newest v9 build; NEW VM FAILED with a
+  VM left behind; the choice between a template and a single VM; the order
+  in which Register-Template.ps1 picks the account; stale references to the
+  old folders; the action-file text repeated in the VMS use skills. Not
+  changed: what the "Windows Server Media Foundation" line of
+  Copy-VMSCameraClip.ps1 means is stated only as information: in the
+  test of 2026-12-11 it said Available (not installed) and the recorder
+  still wrote video; whether the feature matters elsewhere is not known. Checked by script afterwards:
+  paths, links, parameters in examples, script names, ASCII.
+
 Skill texts reviewed, screenshots keep going on a used name - 2026-12-12.
 
 - Invoke-VMDesktop.ps1: a shot (and the screenshot at a failure) whose file

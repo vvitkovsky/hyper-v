@@ -58,6 +58,9 @@ try {
     if ($Name -notmatch '^[^\\/:*?"<>|]{1,80}$' -or $Name.Trim() -ne $Name) { throw "'$Name' cannot be a VM name: it becomes a folder name too." }
     if (@(Get-VM | Where-Object Name -EQ $Name).Count) { throw "A VM named '$Name' already exists." }
     if (-not $Folder) { $Folder=Get-VMSetting 'VM folder' }
+# A relative folder would be taken from the elevated process's working folder,
+# which is C:\Windows\System32.
+if ($Folder -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\/])') { throw "The folder must be a full path, for example C:\VMs: '$Folder'." }
     $vmFolder=Join-Path $Folder $Name
     if ((Test-Path -LiteralPath $vmFolder) -and @(Get-ChildItem -LiteralPath $vmFolder -Force).Count) { throw "The folder $vmFolder already exists and is not empty." }
     if (-not $ComputerName) { $ComputerName=ConvertTo-GuestComputerName $Name }
@@ -185,7 +188,7 @@ try {
         if (Test-Path -LiteralPath $efiRoot) { Remove-Item -LiteralPath $efiRoot -Recurse -Force }
         $null=New-Item -ItemType Directory -Path $bootFolder,"$efiRoot\Boot" -Force
         Copy-Item -Path "$source\EFI\*" -Destination $bootFolder -Recurse -Force
-        foreach ($folder in 'Fonts','Resources') { if (Test-Path -LiteralPath "$source\$folder") { Copy-Item -LiteralPath "$source\$folder" -Destination $bootFolder -Recurse -Force } }
+        foreach ($bootItem in 'Fonts','Resources') { if (Test-Path -LiteralPath "$source\$bootItem") { Copy-Item -LiteralPath "$source\$bootItem" -Destination $bootFolder -Recurse -Force } }
         # The firmware of a new VM has no boot entry yet and starts this file.
         $fallbackName=if ([int]$details.Architecture -eq 12) { 'bootaa64.efi' } else { 'bootx64.efi' }
         Copy-Item -LiteralPath "$source\EFI\bootmgfw.efi" -Destination "$efiRoot\Boot\$fallbackName" -Force

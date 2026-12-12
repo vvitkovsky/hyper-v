@@ -8,7 +8,12 @@ as soon as the VM is running. The guest needs no capture software. Use the
 ## A list of actions in one call
 
 `Invoke-VMDesktop.ps1` runs a text file of actions on the console in one
-elevated call, so a whole step in a window costs one UAC prompt:
+elevated call, so a whole step in a window costs one UAC prompt. It starts or
+resumes the VM but does not sign in: the console must already be signed in
+(`New-TestVM.ps1` and the install scripts do it, as their `State:` or
+`Console:` line says; otherwise `Connect-VMUseConsole`, see
+[use.md](use.md#the-console)).
+`Folder`, where screenshots go, must exist.
 
 ```text
 run notepad

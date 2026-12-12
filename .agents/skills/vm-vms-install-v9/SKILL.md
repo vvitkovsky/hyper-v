@@ -11,13 +11,18 @@ expanding), carries the installer into the VM on a temporary disk, runs it
 silently, restarts Windows when the installer asks, checks the result, signs
 in on the console and arms parking. Install only when the user asks.
 
-`<skills>` is the folder that holds this skill's folder.
+`<skills>` is the folder that holds this skill's folder. Read `vm-use` first:
+its wrapper, log and scope rules apply here.
 
 ## Steps
 
-1. A test VM: an existing one the user named, or a new one with
-   `vm-create-test`.
-2. Which build: the newest `release-v9.*` unless the user names one. No
+1. A test VM: an existing one the user named, or a new one (`vm-create-test`;
+   see step 3 for doing it in the same call). If the applications will be
+   used afterwards, check now that the VMS account is saved:
+   `<skills>\vm-secrets\scripts\Show-VMSecrets.ps1 -Name vms-default`
+   (no administrator; exit 3 means it is missing, see `vm-secrets`).
+2. Which build: the most recently built `release-v9.*` (not the highest
+   number) unless the user names one; leave `Version` out to get it. No
    administrator needed:
 
    ```powershell
@@ -27,18 +32,23 @@ in on the console and arms parking. Install only when the user asks.
 
    A build is published file by file. When a version is minutes old and its
    full installer is missing, wait and look again; do not substitute another.
-3. License and install in one call, one UAC prompt, in the background:
+3. License and install in one call, one UAC prompt, in the background (about
+   15-20 minutes, longer the first time a build is copied to the cache; the
+   installer itself took 9 minutes for 9.10.2):
 
    ```powershell
    $name = 'Windows 11 Test MS-10361'
    & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -Steps @(
        @{ ScriptPath='<skills>\vm-vms-license\scripts\Set-VMSLicense.ps1';  Parameters=@{ Name=$name; Product='v9' } },
-       @{ ScriptPath='<skills>\vm-vms-install-v9\scripts\Install-VMS9.ps1'; Parameters=@{ Name=$name; Version='release-v9.10' } }
+       @{ ScriptPath='<skills>\vm-vms-install-v9\scripts\Install-VMS9.ps1'; Parameters=@{ Name=$name } }
    )
    ```
 
    See `vm-vms-license` for what the first step needs (Azure CLI sign-in, the
-   license template).
+   license template). For a new VM, put `New-TestVM.ps1` (`vm-create-test`)
+   first in the same `-Steps`, with `Name=$name`, the template or ticket and
+   `NoSignIn=$true`: the license step restarts a new copy anyway, so one call
+   and one prompt do all three.
 
 | Parameter | Meaning |
 |---|---|
@@ -54,11 +64,12 @@ in on the console and arms parking. Install only when the user asks.
 ## Results
 
 - Exit 0, `VMS V9 INSTALLED`: report the installed products and the parking
-  time.
+  time. If the `Console:` line says `NOT signed in`, sign in with
+  `Connect-VMUseConsole` (vm-use) before desktop work.
 - Exit 1, `VMS V9 INSTALLATION FAILED: <reason>`. Nothing is rolled back: the
   VM stays running, `Install media.vhdx` stays attached (mounted in the VM as
   `C:\DVMSSetup\Media`) and the next run removes it. The installer's log is in
-  `<VM folder>\Install logs`.
+  `Install logs` in the VM's own folder (`<VM folder setting>\<VM name>` for a VM made by `vm-create-test`).
 - `has no license at ...`: run the license step first.
 - `VMS is already installed`: the script does not upgrade or reinstall. A
   fresh installation needs the `clean` checkpoint restored (vm-use,

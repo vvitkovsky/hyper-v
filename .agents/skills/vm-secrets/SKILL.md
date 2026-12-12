@@ -16,14 +16,14 @@ needs an administrator.
 |---|---|
 | `vm-default` | Windows administrator created in every VM that `vm-create-new` makes, and the fallback for any VM |
 | `vm:<VM name>` | Windows administrator of that VM or template, when it differs |
-| `vms-default` | VMS application account (Spotter, System Manager) |
+| `vms-default` | VMS application account (Spotter, System Manager): the VMS installer's default administrator, which the user knows |
 | any other name | whatever a task needs; say what it is for with `-Purpose` |
 
 ## List or check
 
 ```powershell
 & '<skills>\vm-secrets\scripts\Show-VMSecrets.ps1'                    # names and user names
-& '<skills>\vm-secrets\scripts\Show-VMSecrets.ps1' -Name vm-default   # exit 0 saved, 3 missing, 1 unreadable
+& '<skills>\vm-secrets\scripts\Show-VMSecrets.ps1' -Name vm-default   # OK: exit 0, MISSING: exit 3, SECRETS NOT READ: exit 1
 ```
 
 ## Save or change
@@ -35,14 +35,24 @@ and what the account is for, then run:
 & '<skills>\vm-secrets\scripts\Set-VMSecret.ps1' -Name vm-default -Purpose 'Windows administrator for new test VMs'
 ```
 
-`-UserName` fills in the user name. Exit 0: saved. Exit 2: the user closed the
-dialog; ask before trying again. Exit 1, `SECRET NOT SAVED: <reason>`. The dialog needs the user's own desktop: from
-a sandbox or a remote session without one, give the user the command to run
-instead.
+`-UserName` fills in the user name. The command waits until the user closes
+the dialog, however long that takes; if your call times out meanwhile, check
+afterwards with `Show-VMSecrets.ps1 -Name <name>`. Results:
+
+- exit 0, `Saved '<name>' (user ...)`;
+- exit 2, `NOT SAVED: the dialog ... was closed without an account`: ask
+  before trying again;
+- exit 1, `NOT SAVED: saving ... failed in the dialog window`, or
+  `SECRET NOT SAVED: <reason>` before the dialog opened.
+
+The dialog needs the user's own desktop: from a sandbox or a remote session
+without one, give the user the command to run instead. Passwords must be
+printable ASCII: they are typed on the VM's virtual keyboard.
 
 For `vm-default`, tell the user the Windows Server rule before the dialog
 opens: 8 or more characters, from three of lower case, upper case, digits and
-symbols, and not containing the user name in any letter case (for user `admin`, `Admin-2026!` is refused).
+symbols, and not containing the user name in any letter case (for user
+`admin`, `Admin-2026!` is refused).
 `New-VM.ps1` refuses a password that breaks it; then the user enters another.
 
 ## Import or remove
@@ -53,9 +63,9 @@ symbols, and not containing the user name in any letter case (for user `admin`, 
 ```
 
 A `.json` file with a machine-encrypted password (a template's
-`guest-credential.json`, the former `VM-DVMS\.state\vms-app-credential.json`)
-is imported the same way, through `Invoke-Elevated.ps1` because those folders
-are for administrators only. Import and remove only when the user asks.
+`guest-credential.json`) is imported the same way, through
+`Invoke-Elevated.ps1` because those folders are for administrators only.
+Import and remove only when the user asks.
 
 ## In a script
 

@@ -9,7 +9,8 @@ One script copies a template's `clean` checkpoint to a VM of its own, gives
 Windows a computer name, starts it, signs in on the console and arms parking.
 Create a VM only when the user asks for one.
 
-`<skills>` is the folder that holds this skill's folder.
+`<skills>` is the folder that holds this skill's folder. Read `vm-use` first:
+its wrapper, log and scope rules apply here.
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-create-test\scripts\New-TestVM.ps1' -Parameters @{
@@ -33,14 +34,17 @@ Tell the user a UAC prompt will appear. A copy takes a few minutes.
 
 - Exit 0 and `TEST VM READY`: report the name, state and parking time it
   printed.
-- Exit 1, `NEW VM FAILED`: nothing usable was made; report the reason. A
-  template that is running its nightly update or is not ready cannot be
-  copied; wait or pick another.
+- Exit 1, `NEW VM FAILED`: no ready VM; report the reason. When it says the
+  VM was created, the copy was left for inspection: delete it with vm-use
+  (`Remove-TestVM.ps1`) only after the user agrees. A template that is
+  running its nightly update or is not ready cannot be copied; wait or pick
+  another.
 - Exit 2, `VM CREATED, BUT NOT READY`: the copy exists but a later step
   failed; report what it said.
 - If a VM with that name exists, ask whether to use it instead.
-- No template yet for the Windows wanted: `vm-create-template` makes one, on
-  the user's request.
+- No template yet for the Windows wanted: ask the user whether to make a
+  template (`vm-create-template`, reusable, updated nightly) or a single VM
+  from the ISO (`vm-create-new`). Both take one to three hours.
 
 The Windows account of the copy is its template's; `Get-VMUseCredential`
 finds it. Continue with `vm-use` to work in the VM.

@@ -14,7 +14,8 @@ the VM's MAC address into it, signs it again, and writes it
   `C:\Program Files\Mirasys VMS\Licenses\License.lic` for v10.
 
 It runs before the installation; the folder is created when VMS is not there
-yet. `<skills>` is the folder that holds this skill's folder.
+yet. `<skills>` is the folder that holds this skill's folder. Read `vm-use`
+first: its wrapper, log and scope rules apply here.
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-vms-license\scripts\Set-VMSLicense.ps1' -Parameters @{ Name='Windows 11 Test MS-10361'; Product='v10' }
@@ -26,8 +27,9 @@ Usually run as the first step of one wrapper call with the install script
 - **Static MAC.** A dynamic address can change and would invalidate the
   license, so the script makes the current one static. Hyper-V allows that
   only while the VM is Off: a running VM with a dynamic address is shut down
-  and started again, and the script says so. A new copy gets its address at
-  its first start, which `New-TestVM.ps1` has already done.
+  and started again, and the script says so; that signs the console out. A
+  new copy gets its address at its first start, which `New-TestVM.ps1` has
+  already done.
 - **Signing keys** are read from the legacy repository in Azure DevOps with
   the user's Azure CLI sign-in. Check it beforehand without printing a token:
   `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query expiresOn -o tsv`.

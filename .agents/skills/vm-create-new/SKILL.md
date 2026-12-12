@@ -14,7 +14,8 @@ faster; for a template with nightly updates use `vm-create-template`, which
 calls this script.
 
 `<skills>` is the folder that holds this skill's folder. Create a VM only when
-the user asks for one.
+the user asks for one. Read `vm-use` first: its wrapper, log and scope rules
+apply here.
 
 ## 1. Find the image (no administrator)
 
@@ -24,7 +25,7 @@ the user asks for one.
 ```
 
 Every word of `-OS` must occur in the ISO's folder or file name. When several
-match, add words (`Windows 11 IoT LTSC`) or pass the file as `-Image`.
+match, add words (`Windows 11 IoT LTSC`) or give the file to `New-VM.ps1` as `Image`.
 
 ## 2. Plan, then create
 
@@ -67,7 +68,7 @@ UAC prompt will appear.
   user enter another password with `vm-secrets`, then run again.
 - Exit 1, `VM NOT READY`: report the reason. When it says the VM exists, it
   was left for inspection; delete it with `vm-use` (`Remove-TestVM.ps1`) only
-  after the user agrees. The run's update logs are in `<VM folder>\Setup\Logs`.
+  after the user agrees. The run's update logs are in `Setup\Logs` in the VM's own folder (`<Folder>\<Name>`).
 
 ## Limits
 

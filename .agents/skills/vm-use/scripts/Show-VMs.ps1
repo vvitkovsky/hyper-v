@@ -14,6 +14,13 @@ foreach ($template in $templates) {
     $nightly=if ($template.Installed) { "nightly update $($template.NightlyUpdate)" } else { 'no nightly update' }
     Write-Host ("  {0}" -f $template.Name)
     Write-Host ("      state {0}, checkpoint '{1}', {2}, {3} GB on disk" -f $template.State,$template.Checkpoint,$nightly,$template.SizeGB)
+    if ($template.Installed) {
+        $last=$template.LastRun
+        $line=if (-not $last) { 'no nightly run yet' }
+            elseif ($last.State -eq 'Checked') { "no nightly run yet (registered {0:yyyy-MM-dd HH:mm}, start-up check passed)" -f $last.Started }
+            else { "last nightly run {0:yyyy-MM-dd HH:mm}: {1}{2}" -f $last.Started,$last.State,$(if ($last.State -ne 'Succeeded' -and $last.Message) { " - $($last.Message)" }) }
+        Write-Host "      $line"
+    }
     if ($template.Ready) { Write-Host '      ready to copy' }
     else { Write-Host "      NOT READY: $($template.Problems)" }
 }
@@ -48,7 +55,7 @@ foreach ($name in 'VM folder','Template folder','Default template','OS images','
     Write-Host ("  {0,-17} {1}" -f $name,(Get-VMSetting $name -AllowEmpty))
 }
 Write-Host ''
-Write-Host 'SAVED ACCOUNTS (vm-secrets; names only)'
+Write-Host 'SAVED ACCOUNTS (vm-secrets; names and user names, no passwords)'
 $secrets=@(Get-VMSecretList)
 if (-not $secrets.Count) { Write-Host '  none: have the user save vm-default with vm-secrets\scripts\Set-VMSecret.ps1' }
 foreach ($secret in $secrets) { Write-Host ("  {0,-34} user {1}" -f $secret.Name,$secret.UserName) }

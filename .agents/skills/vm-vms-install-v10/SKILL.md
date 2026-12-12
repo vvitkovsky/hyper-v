@@ -12,12 +12,16 @@ runs them in order (Main Server, Recorder, System Manager, Spotter Desktop),
 restarts Windows where a setup needs it, checks the products and services,
 signs in on the console and arms parking. Install only when the user asks.
 
-`<skills>` is the folder that holds this skill's folder.
+`<skills>` is the folder that holds this skill's folder. Read `vm-use` first:
+its wrapper, log and scope rules apply here.
 
 ## Steps
 
-1. A test VM: an existing one the user named, or a new one with
-   `vm-create-test`.
+1. A test VM: an existing one the user named, or a new one (`vm-create-test`;
+   see step 3 for doing it in the same call). If the applications will be
+   used afterwards, check now that the VMS account is saved:
+   `<skills>\vm-secrets\scripts\Show-VMSecrets.ps1 -Name vms-default`
+   (no administrator; exit 3 means it is missing, see `vm-secrets`).
 2. Which build: `main` unless the user names a branch. No administrator
    needed:
 
@@ -40,7 +44,10 @@ signs in on the console and arms parking. Install only when the user asks.
    ```
 
    See `vm-vms-license` for what the first step needs (Azure CLI sign-in, the
-   license template).
+   license template). For a new VM, put `New-TestVM.ps1` (`vm-create-test`)
+   first in the same `-Steps`, with `Name=$name`, the template or ticket and
+   `NoSignIn=$true`: the license step restarts a new copy anyway, so one call
+   and one prompt do all three.
 
 | Parameter | Meaning |
 |---|---|
@@ -55,14 +62,15 @@ signs in on the console and arms parking. Install only when the user asks.
 ## Results
 
 - Exit 0, `VMS V10 INSTALLED`: report the installed products, the services
-  line and the parking time. A `Services not running: ...` warning is not a
+  line and the parking time. If the `Console:` line says `NOT signed in`,
+  sign in with `Connect-VMUseConsole` (vm-use) before desktop work. A `Services not running: ...` warning is not a
   failure, but the user must hear it. A `Running it once more` warning (a
   setup failed with 1603 and passed on the second run) belongs in the report
   too.
 - Exit 1, `VMS V10 INSTALLATION FAILED: <reason>`. Nothing is rolled back: the
   VM stays running, `Install media.vhdx` stays attached (mounted in the VM as
   `C:\DVMSSetup\Media`) and the next run removes it. Logs are in
-  `<VM folder>\Install logs`: `MainServer.log`, `Recorder.log`,
+  `Install logs` in the VM's own folder (`<VM folder setting>\<VM name>` for a VM made by `vm-create-test`): `MainServer.log`, `Recorder.log`,
   `SystemManager.log`, `Spotter.log`, each with its packages' logs beside it,
   and `<product>-2.log` for a second run.
 - `has no license at ...`: run the license step first.

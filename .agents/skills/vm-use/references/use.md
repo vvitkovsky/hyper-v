@@ -1,8 +1,9 @@
 # Working in a VM
 
 Work inside a VM goes through PowerShell Direct, which needs no network. Write
-a script outside the repositories that loads the helpers, and run it through
-`Invoke-Elevated.ps1`:
+a script outside the repositories that loads the helpers, save it as ASCII
+(Windows PowerShell 5.1 reads a file without a byte order mark as ANSI), and
+run it through `Invoke-Elevated.ps1`:
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -25,9 +26,15 @@ Remove-PSSession $session
   the VM kept running, add `-NoPark` in every later script until they release
   it.
 - Address the VM by `$vm.Id` after resolving it, never by name again.
-- `VM-Use.ps1` also loads `Invoke-VMGuestCommand` (a guest command with a
-  timeout, 60 seconds by default), `Wait-VMGuest` (waits for a new boot after
-  a restart), `Get-VMSetting` and `Get-VMSecret`.
+- `VM-Use.ps1` also loads `Get-VMSetting`, `Get-VMSecret` and:
+  - `Invoke-VMGuestCommand -VMId $vm.Id -Credential $cred -Script { ... }
+    [-Arguments @(...)] [-TimeoutSeconds 60]`: a guest command with a
+    timeout (not `-ScriptBlock` and `-ArgumentList` as for `Invoke-Command`);
+  - `Wait-VMGuest -VMId $vm.Id -Credential $cred -Deadline <datetime>
+    [-PreviousBoot <boot time>]`: waits for Windows, after a restart for a
+    new boot;
+  - `Send-VMUseKey -VM $vm -KeyCode 0x52 -Hold 0x5B` (Win+R) and
+    `Send-VMUseText -VM $vm -Text '...'` (printable ASCII only).
 - `Get-VMUseCredential` tries the accounts of the secrets file in this order:
   `vm:<VM name>`, `vm:<template it was copied from>`, `vm-default`, then the
   other `vm:*` entries and the accounts saved for the templates' nightly
@@ -99,9 +106,17 @@ to be open.
   & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Park-TestVM.ps1' -Parameters @{ Name='Windows 11 Test'; AfterMinutes=10 }
   ```
 
-- When the user wants a VM kept running, use `Start-VMUseVM -VM $vm -NoPark`
-  or cancel the parking, and say so. Do not re-arm it until the user says the
-  VM is no longer needed.
+  Exit 0 with one sentence saying what happened (parked, will be parked at,
+  cancelled, nothing to park, no parking was pending); exit 1 and
+  `PARK FAILED: <reason>`, for example when another script is using the VM.
+
+- When the user wants a VM kept running: if it is Running, run
+  `Park-TestVM.ps1` with `Cancel=$true`; if it is Saved or Off, run a script
+  with `Start-VMUseVM -VM $vm -NoPark` (cancelling does not start a VM).
+  Then check that the overview shows it Running with no parking time, and
+  say so. Every later script without a `NoPark` parameter arms parking again
+  (`Copy-VMSCameraClip.ps1`, `Test-VMSRecording.ps1`, the install scripts):
+  cancel again after them until the user says the VM is no longer needed.
 - Report the final state and parking time, or that parking was cancelled. The
   overview shows `Saved (parked)` and pending parking times; a scheduled
   parking writes a line to `Park.log` in the VM's folder.

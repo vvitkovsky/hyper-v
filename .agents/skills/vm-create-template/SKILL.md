@@ -13,7 +13,8 @@ that checkpoint.
 
 `<skills>` is the folder that holds this skill's folder. Create, register or
 unregister a template only when the user asks; never start, change or restore
-one yourself.
+one yourself. Read `vm-use` first: its wrapper, log and scope rules apply
+here.
 
 ## Create a template
 
@@ -41,11 +42,14 @@ defaults for the rest, and show the plan:
   (`vm-create-new`), which does the creation. Use that skill's
   `Find-OSImage.ps1` to see which ISOs there are.
 - Exit 0 and `TEMPLATE READY`: report the name, folder and update time.
-  Exit 3, `NEEDS ACCOUNT`: have the user save `vm-default` with `vm-secrets`,
-  then run again. Exit 1, `TEMPLATE NOT CREATED`: the reason is in the
+  If the plan's `Administrator:` line says the secret is NOT saved yet, have
+  the user save `vm-default` with `vm-secrets` before the real run.
+  Exit 3, `NEEDS ACCOUNT`: the same, found by the real run; save it, then run
+  again. Exit 1, `TEMPLATE NOT CREATED`: the reason is in the
   `VM NOT READY` line above it (see `vm-create-new`, Results).
-  `TEMPLATE CREATED BUT NOT REGISTERED`: the VM is fine; run
-  `Register-Template.ps1` for it.
+  `TEMPLATE CREATED BUT NOT REGISTERED` (exit 1): the VM is fine; run
+  `Register-Template.ps1` with `VMName` and the same `ScheduledTime`
+  (without it the template gets the `Nightly update time` setting).
 
 ## Register, adopt or change
 
@@ -56,10 +60,10 @@ defaults for the rest, and show the plan:
 Registers an existing VM, or changes a registered one. It does not start or
 change the VM. Without `ScheduledTime` or `CheckpointName` it keeps the
 current ones. A template whose task still runs from another folder (an older
-checkout, or the former `VM-NightlyUpdate` scripts) is adopted: time,
-checkpoint and saved account are taken over. `SecretName` names the Windows
-administrator when none is saved for the VM yet; otherwise `vm:<VM name>`,
-then `vm-default`.
+checkout) is adopted: time, checkpoint and saved account are taken over. The
+Windows administrator the task uses: `SecretName` if given (it replaces an
+account already saved for the VM), else the account already saved for it,
+else the secret `vm:<VM name>`, else `vm-default`.
 
 Exit 0 and `TEMPLATE REGISTERED`; exit 1 and `TEMPLATE NOT REGISTERED:
 <reason>`. `TEMPLATE REGISTERED, BUT ITS UPDATE SCRIPT DOES NOT START` means
@@ -71,8 +75,10 @@ it is; after moving it, register each template again.
 
 ## Check a template
 
-`Show-VMs.ps1` (vm-use) lists each template with its update time and whether
-it is ready to copy. A run's log is in
+`Show-VMs.ps1` (vm-use) lists each template with its update time, its last
+nightly run and whether it is ready to copy. A night when the host is off or
+asleep without wake timers is skipped, not caught up in the daytime, so a
+template can be several days behind; that is expected, not a fault. A run's log is in
 `<skills>\vm-create-template\.state\<VM ID>\Logs` (administrators only):
 `latest.json` has the state and message of the last run. A template that is
 Running at night is being updated; leave it.
@@ -84,7 +90,9 @@ Running at night is being updated; leave it.
 ```
 
 Removes the task and the template's state folder; the VM and its checkpoint
-stay. Show the `WhatIf` output, and run it for real after the user agrees. To
+stay. Show the `WhatIf` output, and run it for real after the user agrees:
+`Unregistered '<name>'` (exit 0; `No template registration was found` is
+exit 0 too), or `TEMPLATE NOT UNREGISTERED: <reason>` (exit 1). To
 delete the VM as well, after a separate clear yes, run vm-use's
 `Remove-TestVM.ps1` with `Name` and `FormerTemplate=$true`; it refuses a
 template that is still registered.

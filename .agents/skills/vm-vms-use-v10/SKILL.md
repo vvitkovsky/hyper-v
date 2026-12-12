@@ -32,18 +32,14 @@ about two minutes late.
 
 ## The desktop in one call
 
-Work in the applications' windows with `Invoke-VMDesktop.ps1` (vm-use): a
-text file of actions (keys, text, clicks, waits, screenshots) runs in one
-elevated call, so one step costs one UAC prompt. Write your own action file
-in a scratch folder; ready ones are in this skill's `actions` folder.
+Work in the applications' windows with `Invoke-VMDesktop.ps1`; its action
+format and rules are in vm-use `references/desktop.md`. Ready action files
+are in this skill's `actions` folder:
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Invoke-VMDesktop.ps1' -Parameters @{
     Name='<vm>'; ActionsPath='<skills>\vm-vms-use-v10\actions\start-system-manager.txt'; Folder='<scratch folder>' }
 ```
-
-End every action file with `shot <name>` and read the PNG before the next
-call. Click positions are pixels of the latest screenshot.
 
 ## Sign in
 
@@ -67,9 +63,10 @@ application.
    would type the password into whatever has the focus. The browser
    remembers the sign-in: the other application, and later starts of either
    (also after all of them and Edge were closed), open without the page.
-4. A **License Agreement** appears at each application's first start. The
-   user has agreed that agents accept it: tick "do not show again" and
-   confirm (the green check in System Manager, `Agree` in Spotter).
+4. A **License Agreement** appears at each application's first start.
+   Accepting it in test VMs is the repository owner's standing decision:
+   tick "do not show again" and confirm (the green check in System Manager,
+   `Agree` in Spotter). If you may not accept agreements, ask the user to.
 5. System Manager then shows **License Information**: every line should have
    a green check and the MAC should be the VM's. Close it with the green
    check. A red line means the license does not fit; see `vm-vms-license`.
@@ -102,7 +99,11 @@ own folder as a camera, in a loop.
 
    `CAMERA CLIP READY` (exit 0) prints the camera address to enter: the bare
    file name, for example `1900x1200.wmv`. A path does not work. `CAMERA CLIP
-   FAILED: <reason>` is exit 1.
+   FAILED: <reason>` is exit 1. A `Driver:` line saying `NO ASFSync* file
+   found` means the recorder has no virtual camera driver: report it, the
+   camera will not work. The `Windows Server Media Foundation:` line is for
+   information: in the live test it said `Available` (not installed) and
+   the recorder still wrote the clip's video.
 2. In System Manager double-click **Hardware** under the recorder, then the
    first button of the bottom row (add device).
 3. In **Configure IP Camera**: open the Driver list and click
@@ -131,7 +132,9 @@ it is known.
   ```
 
   `RECORDING` (exit 0) means the material files on `D:` were written while it
-  watched; `NOT RECORDING` (exit 1) gives the reason.
+  watched; `NOT RECORDING` (exit 1) gives the reason. It watches for up to
+  `Seconds` (default 120; the recorder writes about every 30 s), so allow
+  three minutes for the call.
 - Playback in Spotter (the play-backwards button under the picture) showed
   recorded video in one try; it is not checked further here.
 

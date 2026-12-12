@@ -1,6 +1,6 @@
 ---
 name: vm-use
-description: Use for any work with a Hyper-V test VM - listing VMs and templates, running commands or copying files in a VM, signing in on its console, screenshots, mouse and keyboard, parking and resuming, restoring a checkpoint, deleting a test VM. Entry point for the other vm-* skills, which create VMs and install and use VMS in them.
+description: Use for any work with a Hyper-V test VM - listing VMs and templates, running commands or copying files in a VM, signing in on its console, screenshots, mouse and keyboard, parking, keeping a VM running, resetting it to its clean checkpoint, deleting a test VM. Entry point for the other vm-* skills, which create VMs and install and use VMS in them.
 ---
 
 # Hyper-V test VMs
@@ -15,7 +15,7 @@ are installed side by side and call each other's scripts.
 
 | Task | Skill |
 |---|---|
-| List VMs, work in a VM, console, screenshots, parking, restore, delete | this one |
+| List VMs, work in a VM, console, screenshots, parking, reset, delete | this one |
 | Save or check an account (Windows or VMS) | `vm-secrets` |
 | Create a test VM from a template | `vm-create-test` |
 | Create a VM from a Windows ISO | `vm-create-new` |
@@ -33,13 +33,21 @@ are installed side by side and call each other's scripts.
 
 It runs the script elevated in Windows PowerShell 5.1, streams its output and
 returns its exit code. Unless the session is already elevated, tell the user
-first that Windows will show a UAC prompt.
+first that Windows will show a UAC prompt; it must be approved as the same
+Windows user, because settings and accounts are read from that user's
+profile. Work on a VM's desktop costs one prompt per call: before a task with
+many desktop steps, tell the user roughly how many to expect.
 
 - Several scripts in one call need one prompt and stop at the first failure:
   `-Steps @(@{ScriptPath='...';Parameters=@{...}}, @{ScriptPath='...'})`.
+  Each step starts with a line `=== step N of M, <script> ===`.
 - The first output line is the log path. Run long work in the background and
-  read that log. If the caller times out, check whether the run is still
-  active before starting it again.
+  read that log. A run has ended when the log ends with the script's result
+  line (the capitalised line each skill names), with `STOPPED: step N of M
+  ...` or with `FAILED: <reason>`; otherwise it is still running, so do not
+  start it again.
+- Go by the result line. The exit codes the skills name are the script's;
+  append `; $LASTEXITCODE` to the call to see it.
 - Exit code 1223 with `NOT STARTED` means the prompt was declined or timed
   out: ask the user before retrying.
 - Scripts ask no questions. Use absolute paths inside `-Parameters`; the
@@ -51,7 +59,8 @@ first that Windows will show a UAC prompt.
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Show-VMs.ps1'
 ```
 
-Lists templates and whether each is ready to copy, the other VMs with state
+Lists templates with their last nightly run and whether each is ready to
+copy, the other VMs with state
 and pending parking, free disk space and memory, the settings and the names
 of the saved accounts. Use the VM the user named; when it is unclear, show
 the choices and ask.
@@ -71,8 +80,8 @@ only when they ask.
 - [Desktop helpers](references/desktop.md): screenshots, mouse and keyboard
   of the basic session. `Invoke-VMDesktop.ps1` runs a text file of such
   actions in one call, for one UAC prompt.
-- [Resetting and deleting](references/reset-delete.md): each needs the user's
-  explicit request for that VM.
+- [Resetting and deleting](references/reset-delete.md): `Reset-TestVM.ps1`
+  and `Remove-TestVM.ps1`; each needs the user's explicit request for that VM.
 
 ## Scope
 

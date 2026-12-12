@@ -16,15 +16,22 @@ Restore only when the user asks for a clean machine. When a task needs one and
 the user has not asked, say what the restore will discard and wait. Bring logs
 and results back to the host first.
 
-In a script run through `Invoke-Elevated.ps1`, with the helpers loaded as in
-[use.md](use.md):
+1. Dry run, which changes nothing and prints what would be discarded:
 
-```powershell
-$checkpoints = @(Get-VMSnapshot -VM $vm | Where-Object Name -EQ 'clean')
-if ($checkpoints.Count -ne 1) { throw "Expected one 'clean' checkpoint, found $($checkpoints.Count)." }
-Restore-VMSnapshot -VMSnapshot $checkpoints[0] -Confirm:$false
-$vm = Start-VMUseVM -VM $vm
-```
+   ```powershell
+   & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-use\scripts\Reset-TestVM.ps1' -Parameters @{ Name='Windows 11 Test MS-10361'; WhatIf=$true }
+   ```
+
+2. Show the user that output and ask whether to reset. After a clear yes,
+   run the same command without `WhatIf`. Add `Start=$true` when
+   the VM is to be used again right away (it is started, signed in on the
+   console and parking is armed). Without it the VM stays as the checkpoint
+   has it, Off for a copy of a template, with no parking pending: right for
+   "I'm done with it".
+3. Exit 0 and `VM RESET: ... State: ...`; exit 1 and `RESET FAILED: <reason>`.
+   The script refuses templates and a VM without exactly one checkpoint of
+   that name. Run `vm-vms-license` and the install skill again to have VMS
+   back.
 
 Never delete, rename or replace a VM's checkpoint. Create another checkpoint,
 for example one with VMS installed, only when the user asks for it.
