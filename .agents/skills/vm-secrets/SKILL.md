@@ -36,12 +36,14 @@ and what the account is for, then run:
 ```
 
 `-UserName` fills in the user name. Exit 0: saved. Exit 2: the user closed the
-dialog; ask before trying again. The dialog needs the user's own desktop: from
+dialog; ask before trying again. Exit 1, `SECRET NOT SAVED: <reason>`. The dialog needs the user's own desktop: from
 a sandbox or a remote session without one, give the user the command to run
 instead.
 
-For `vm-default`, mention that Windows Server refuses weak passwords: 8 or
-more characters from three of lower case, upper case, digits and symbols.
+For `vm-default`, tell the user the Windows Server rule before the dialog
+opens: 8 or more characters, from three of lower case, upper case, digits and
+symbols, and not containing the user name in any letter case (for user `admin`, `Admin-2026!` is refused).
+`New-VM.ps1` refuses a password that breaks it; then the user enters another.
 
 ## Import or remove
 

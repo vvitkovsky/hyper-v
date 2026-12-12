@@ -42,7 +42,9 @@ defaults for the rest, and show the plan:
   `Find-OSImage.ps1` to see which ISOs there are.
 - Exit 0 and `TEMPLATE READY`: report the name, folder and update time.
   Exit 3, `NEEDS ACCOUNT`: have the user save `vm-default` with `vm-secrets`,
-  then run again. `TEMPLATE CREATED BUT NOT REGISTERED`: the VM is fine; run
+  then run again. Exit 1, `TEMPLATE NOT CREATED`: the reason is in the
+  `VM NOT READY` line above it (see `vm-create-new`, Results).
+  `TEMPLATE CREATED BUT NOT REGISTERED`: the VM is fine; run
   `Register-Template.ps1` for it.
 
 ## Register, adopt or change
@@ -58,6 +60,11 @@ checkout, or the former `VM-NightlyUpdate` scripts) is adopted: time,
 checkpoint and saved account are taken over. `SecretName` names the Windows
 administrator when none is saved for the VM yet; otherwise `vm:<VM name>`,
 then `vm-default`.
+
+Exit 0 and `TEMPLATE REGISTERED`; exit 1 and `TEMPLATE NOT REGISTERED:
+<reason>`. `TEMPLATE REGISTERED, BUT ITS UPDATE SCRIPT DOES NOT START` means
+the task exists but would fail at night: report it with the log folder it
+names.
 
 The task runs the scripts from this checkout, so the checkout must stay where
 it is; after moving it, register each template again.

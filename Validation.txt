@@ -1,3 +1,27 @@
+Skill texts reviewed, screenshots keep going on a used name - 2026-12-12.
+
+- Invoke-VMDesktop.ps1: a shot (and the screenshot at a failure) whose file
+  exists now gets -2, -3 and so on instead of ending the run; the shipped
+  action files end with a fixed name and failed on a second run in the same
+  folder. Checked: the script parses under Windows PowerShell 5.1, and the
+  naming rule on its own gave signed-in.png, signed-in-2.png,
+  signed-in-3.png. Not checked: a run in a VM.
+- Texts: the result lines the scripts print but no text named (TEMPLATE NOT
+  CREATED, TEMPLATE REGISTERED and its variants, CAMERA CLIP READY / FAILED,
+  BROWSER READY, DESKTOP ACTIONS DONE, SECRET NOT SAVED), the full Windows
+  Server password rule (not containing the user name) in vm-secrets and
+  vm-create-new, the screen size the v10 sign-in click is for, and a note on
+  capture workers removed from vm-recording. Checked by script: every
+  <skills> path and link in the texts exists, every parameter used in an
+  example exists in its script, every result line quoted is printed by a
+  script.
+- Not done: the read-through by a second agent (six tasks walked through the
+  texts) was cut off by a restart of the session and has no result yet.
+- The Windows Server 2019 template build of 2026-12-11 was running when the
+  session ended. On 2026-12-12, after a restart of the host, its folder
+  C:\VMs\Windows Server 2019 Template is not there and the wrapper's log is
+  gone with %TEMP%; how the run ended is not known. Hyper-V and the
+  scheduled tasks were not looked at (that needs an administrator).
 vm-create-new: boot files on a newer host, first-run pages - 2026-12-11.
 
 - New-VM.ps1 on a Windows 11 26300 host with the Windows Server 2019 ISO

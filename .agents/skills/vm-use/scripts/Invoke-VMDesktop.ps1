@@ -10,7 +10,9 @@
 #   -NoPark               keep the VM running afterwards instead of arming parking
 #
 # Actions:
-#   shot <name>                  screenshot to <Folder>\<name>.png
+#   shot <name>                  screenshot to <Folder>\<name>.png; when that
+#                                file exists, <name>-2.png, -3 and so on (the
+#                                output line names the file)
 #   wait <seconds>
 #   run <command line>           Win+R, the command line, Enter
 #   text <text>                  types the rest of the line
@@ -37,6 +39,8 @@ param(
 $ErrorActionPreference='Stop'
 $exitCode=1
 $vm=$null
+# Screenshots never replace a file: a name already used gets a number.
+$shotPath={ param($Base) $path=Join-Path $Folder "$Base.png"; for ($n=2; Test-Path -LiteralPath $path; $n++) { $path=Join-Path $Folder "$Base-$n.png" }; $path }
 try {
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
     if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "The screenshot folder does not exist: $Folder" }
@@ -52,7 +56,7 @@ try {
         switch ($verb.ToLowerInvariant()) {
             'shot' {
                 if ($rest -notmatch '^[A-Za-z0-9._-]+$') { throw "Action ${index}: a screenshot name has letters, digits, dot, hyphen and underscore only." }
-                $file=Save-VMUseScreenshot -VM $vm -Path (Join-Path $Folder "$rest.png")
+                $file=Save-VMUseScreenshot -VM $vm -Path (& $shotPath $rest)
                 Write-Host "$index shot $($file.FullName)"
             }
             'wait' { Start-Sleep -Milliseconds ([int]([double]$rest*1000)); Write-Host "$index wait $rest" }
@@ -95,6 +99,6 @@ try {
     $exitCode=0
 } catch {
     Write-Host "DESKTOP ACTIONS FAILED: $($_.Exception.Message)"
-    if ($vm) { try { $file=Save-VMUseScreenshot -VM $vm -Path (Join-Path $Folder 'failed.png'); Write-Host "Screen at the failure: $($file.FullName)" } catch { } }
+    if ($vm) { try { $file=Save-VMUseScreenshot -VM $vm -Path (& $shotPath 'failed'); Write-Host "Screen at the failure: $($file.FullName)" } catch { } }
 }
 exit $exitCode

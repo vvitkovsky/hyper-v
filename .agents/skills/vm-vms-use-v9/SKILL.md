@@ -81,8 +81,9 @@ recorder's own folder as a camera, in a loop.
    & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-vms-use-v9\scripts\Copy-VMSCameraClip.ps1' -Parameters @{ Name='<vm>' }
    ```
 
-   It prints the camera address to enter: the bare file name, for example
-   `1900x1200.wmv`. A path does not work.
+   `CAMERA CLIP READY` (exit 0) prints the camera address to enter: the bare
+   file name, for example `1900x1200.wmv`. A path does not work. `CAMERA CLIP
+   FAILED: <reason>` is exit 1.
 2. In System Manager double-click **Hardware** under the recorder, then the
    first button of the bottom row (add device).
 3. In **Configure IP Camera**: open the Driver list and click

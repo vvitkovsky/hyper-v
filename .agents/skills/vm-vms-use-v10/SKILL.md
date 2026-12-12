@@ -53,14 +53,17 @@ application.
 
 1. Edge must not ask its own questions. `Install-VMS10.ps1` sets that up; for
    a VM installed another way, or after a checkpoint restore, run
-   `<skills>\vm-vms-use-v10\scripts\Set-VMSBrowserPolicy.ps1` with `Name`.
+   `<skills>\vm-vms-use-v10\scripts\Set-VMSBrowserPolicy.ps1` with `Name`
+   (`BROWSER READY`, or `BROWSER NOT PREPARED: <reason>`).
    Without it Edge shows first-run pages, then "Save your password?" (click
    `Not now`) and "This site is trying to open Mirasys VAU" (click `Open`).
 2. Run `actions\start-system-manager.txt` (or `start-spotter.txt`) and look
    at the screenshot.
 3. If it shows the Login page with an empty Username field, run
-   `actions\sign-in.txt`. It types the saved account `vms-default`
-   (`vm-secrets`) without printing it. Never run it on any other screen: it
+   `actions\sign-in.txt`. It clicks the Username field first, at its place
+   on a 1024x768 console with Edge maximized; when your screenshot differs,
+   copy the file and put your own position in its `click` line. It types the
+   saved account `vms-default` (`vm-secrets`) without printing it. Never run it on any other screen: it
    would type the password into whatever has the focus. The browser
    remembers the sign-in: the other application, and later starts of either
    (also after all of them and Edge were closed), open without the page.
@@ -97,8 +100,9 @@ own folder as a camera, in a loop.
    & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<skills>\vm-vms-use-v10\scripts\Copy-VMSCameraClip.ps1' -Parameters @{ Name='<vm>' }
    ```
 
-   It prints the camera address to enter: the bare file name, for example
-   `1900x1200.wmv`. A path does not work.
+   `CAMERA CLIP READY` (exit 0) prints the camera address to enter: the bare
+   file name, for example `1900x1200.wmv`. A path does not work. `CAMERA CLIP
+   FAILED: <reason>` is exit 1.
 2. In System Manager double-click **Hardware** under the recorder, then the
    first button of the bottom row (add device).
 3. In **Configure IP Camera**: open the Driver list and click

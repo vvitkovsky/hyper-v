@@ -63,9 +63,7 @@ RECORDING SAVED: C:\Temp\work\demo.mp4
   the frame rate asked for, frames are repeated so the video keeps real time.
   Reading the screen gets slower with size: one host managed 8 per second at
   the default 800 pixels and 3.6 at the full 1280, so keep the default width
-  for anything that moves. (Several capture workers in parallel, each with
-  its own CIM objects and one shared clock, would go faster; the script does
-  not do that.)
+  for anything that moves.
 
 ## Rules
 

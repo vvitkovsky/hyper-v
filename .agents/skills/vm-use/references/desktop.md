@@ -25,7 +25,7 @@ shot after-typing
 
 | Action | Effect |
 |---|---|
-| `shot <name>` | screenshot to `<Folder>\<name>.png` |
+| `shot <name>` | screenshot to `<Folder>\<name>.png`; a name already used there gets `-2`, `-3`, and the output line names the file |
 | `wait <seconds>` | pause |
 | `run <command line>` | Win+R, the command line, Enter |
 | `text <text>` | types the rest of the line |
@@ -37,9 +37,12 @@ shot after-typing
 End a list with `shot` and read the PNG before sending the next list: decide
 each click from what the last screenshot shows. Put `password` in a list only
 when the last screenshot shows the sign-in field it is meant for with the
-focus about to be there; it types into whatever has the focus. A failing
-action ends the run with `DESKTOP ACTIONS FAILED` and a screenshot `failed.png`.
-`NoPark=$true` keeps the VM running afterwards.
+focus about to be there; it types into whatever has the focus.
+
+The run prints one line per action and ends with `DESKTOP ACTIONS DONE` and
+the parking time (exit 0). A failing action ends it with `DESKTOP ACTIONS
+FAILED: <reason>` (exit 1) and a screenshot `failed.png`; the actions after
+it were not performed. `NoPark=$true` keeps the VM running afterwards.
 
 ## See and control the desktop from your own script
 

@@ -62,6 +62,9 @@ UAC prompt will appear.
   The VM is Off; work in it with `vm-use`.
 - Exit 3, `NEEDS ACCOUNT`: `vm-default` is not saved. Use `vm-secrets` to have
   the user enter it (never in chat), then run again.
+- Exit 1, `VM NOT READY: The password of secret ... does not meet the Windows
+  Server rule`: nothing was created. The rule is in the message; have the
+  user enter another password with `vm-secrets`, then run again.
 - Exit 1, `VM NOT READY`: report the reason. When it says the VM exists, it
   was left for inspection; delete it with `vm-use` (`Remove-TestVM.ps1`) only
   after the user agrees. The run's update logs are in `<VM folder>\Setup\Logs`.
