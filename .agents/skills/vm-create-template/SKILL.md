@@ -81,7 +81,10 @@ asleep without wake timers is skipped, not caught up in the daytime, so a
 template can be several days behind; that is expected, not a fault. A run's log is in
 `<skills>\vm-create-template\.state\<VM ID>\Logs` (administrators only):
 `latest.json` has the state and message of the last run. A template that is
-Running at night is being updated; leave it.
+Running at night is being updated; leave it. A log line `Windows refused the
+update commit (0x80070005); restarting to finish the updates` is handled, not
+a fault; `... failed (0x80070005) again after a restart` fails the run and
+keeps the old checkpoint: report it.
 
 ## Make a template smaller
 

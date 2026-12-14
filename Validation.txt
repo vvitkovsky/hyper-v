@@ -1,3 +1,29 @@
+Nightly runs after the compaction, refused update commit - 2026-12-14.
+
+- Read the task history, the run logs and, with each template's disk
+  mounted read-only under the update mutex, Windows' CBS.log. 2026-12-13:
+  Windows 11 installed KB5143899 with one restart; Windows Server 2019 only
+  a Defender update; Windows Server 2025 installed KB5143580 (26100.34034),
+  then Commit(0) before the restart failed with 0x80070005, the run shut
+  Windows down and kept the old checkpoint (task result 0x80070001).
+  2026-12-14: all three succeeded and refreshed 'clean'; on Windows Server
+  2025 CBS finished KB5143580 at boot (Staged -> Installed, 03:00:16), the
+  scan offered nothing more and the cleanup removed the superseded
+  26100.34029. Disk files now: Windows 11 41.5 GB, Windows Server 2019
+  22.6 GB, Windows Server 2025 29.8 GB.
+- Guest-Update.ps1: a commit refused with 0x80070005 now reports
+  NeedsReboot, so the run restarts Windows and scans again; the same
+  updates refused again after that restart fail the run. Tested with a mock
+  installer under Windows PowerShell 5.1 (12 checks: success unchanged,
+  refused -> restart, asked again in the same boot -> no second commit,
+  refused again after a restart -> fails, other updates refused after a
+  restart -> restart, another error still uncertain and not retried,
+  0x80240004 still retried).
+- Not checked: a real refused commit going through the new path (needs the
+  next cumulative update on Windows Server 2025, at a nightly run); why
+  Windows refuses it; reading the build number from the registry (reg load
+  of a copied SOFTWARE hive failed with "filename too long").
+
 Smaller templates: Optimize-Template.ps1, copies start from the checkpoint - 2026-12-12.
 
 - Measured the three templates with their disks mounted read-only on the

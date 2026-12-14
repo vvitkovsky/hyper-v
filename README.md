@@ -83,7 +83,10 @@ other's scripts, so they are installed as a set.
   and `Remove-TestVM.ps1` deletes it, each on the user's request.
 - **The nightly run** is skipped when the host is off or asleep without wake
   timers, and is not caught up in the daytime. `Show-VMs.ps1` shows each
-  template's last run.
+  template's last run. When Windows refuses to commit installed updates
+  before the restart (access denied), the run restarts Windows anyway, which
+  finishes them; refused again after that restart, the run fails and keeps
+  the old checkpoint.
 - **VMS** needs a license bound to the VM's MAC address, which is made static,
   and a second disk `D:` for recordings. The installers reach the VM on a
   temporary disk, because a VM is not assumed to reach the build share.

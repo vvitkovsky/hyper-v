@@ -32,8 +32,12 @@ function Request-Reboot([string]$State, [string]$Message, $CommitInstaller=$null
         Get-Content -LiteralPath $commitPath -Raw | ConvertFrom-Json
     } else { $null }
     if ($previous -and $previous.Boot -eq $boot) {
-        if ($previous.State -notin @('Committed','NotInitialized')) {
+        if ($previous.State -notin @('Committed','NotInitialized','Denied')) {
             throw 'An earlier update commit has an uncertain result. Restart Windows manually before retrying maintenance.'
+        }
+        if ($previous.State -eq 'Denied') {
+            Save-Status $State ($Message + ' Windows refused the update commit earlier in this boot; the restart finishes the updates.')
+            return
         }
     }
     if (-not $previous -or $previous.Boot -ne $boot -or $previous.State -eq 'NotInitialized') {
@@ -61,17 +65,36 @@ function Request-Reboot([string]$State, [string]$Message, $CommitInstaller=$null
         if ($CommitInstaller.IsBusy) { throw 'Another Windows Update installation is active; cannot prepare a restart.' }
         $script:phase = 'Committing updates before reboot'
         Save-Status 'Running' "Committing $($CommitInstaller.Updates.Count) staged update(s) before restart."
-        $marker = @{ Boot=$boot; State='Started' }
+        $updateIds = @(foreach ($update in $CommitInstaller.Updates) { [string]$update.Identity.UpdateID }) | Sort-Object
+        $marker = @{ Boot=$boot; State='Started'; Updates=@($updateIds) }
         $marker | ConvertTo-Json | Set-Content -LiteralPath $commitPath -Encoding UTF8
         try { $CommitInstaller.Commit(0) }
         catch {
             $cause = $_.Exception
             while ($cause.InnerException) { $cause = $cause.InnerException }
             $hresult = '0x{0:X8}' -f $cause.HResult
-            # This specific error rejects an uninitialized object before a
-            # commit begins. Other failures remain uncertain and are not retried.
-            if ($hresult -eq '0x80240004') { $marker.State = 'NotInitialized' }
             $marker['HResult'] = $hresult
+            # This specific error rejects an uninitialized object before a
+            # commit begins.
+            if ($hresult -eq '0x80240004') { $marker.State = 'NotInitialized' }
+            # Windows Server 2025 refused the commit of a cumulative update
+            # (2026-12-13) and finished the staged update at the next boot by
+            # itself. Restart once to finish it; the same updates refused again
+            # after that restart fail the run. Other failures remain uncertain
+            # and are not retried.
+            if ($hresult -eq '0x80070005') {
+                $refusedBefore = $previous -and $previous.Boot -ne $boot -and $previous.State -eq 'Denied' -and
+                    $previous.PSObject.Properties['Updates'] -and
+                    ((@($previous.Updates) | Sort-Object) -join ',') -eq ($updateIds -join ',')
+                if (-not $refusedBefore) {
+                    $marker.State = 'Denied'
+                    $marker | ConvertTo-Json | Set-Content -LiteralPath $commitPath -Encoding UTF8
+                    Save-Status $State ($Message + " Windows refused the update commit ($hresult); restarting to finish the updates.")
+                    return
+                }
+                $marker | ConvertTo-Json | Set-Content -LiteralPath $commitPath -Encoding UTF8
+                throw "Windows Update commit failed ($hresult) again after a restart: $($cause.Message)"
+            }
             $marker | ConvertTo-Json | Set-Content -LiteralPath $commitPath -Encoding UTF8
             throw "Windows Update commit failed ($hresult): $($cause.Message)"
         }
