@@ -7,6 +7,9 @@
 #   -Name <vm> -Cancel            cancel pending parking; the VM keeps running
 #   -ShutDown                     shut Windows down instead of saving the state
 #
+# A VM with a share of the host's GPU (Set-VMGpu.ps1) is always shut down:
+# Hyper-V cannot save its state.
+#
 # Run through Invoke-Elevated.ps1. -VMId and -Scheduled are used by the
 # scheduled task that Register-VMUsePark creates.
 [CmdletBinding()]
@@ -55,12 +58,13 @@ try {
         Write-Park ("'{0}' is in use; parking postponed to {1:HH:mm}." -f $vm.Name,$due)
     } else {
         $state=[string]$vm.State
+        $gpu=Test-VMUseGpu $vm
         if ($state -notin @('Running','Paused')) { Write-Park "'$($vm.Name)' is $state; nothing to park." }
-        elseif ($ShutDown) {
+        elseif ($ShutDown -or $gpu) {
             if ($state -eq 'Paused') { Resume-VM -VM $vm }
             $credential=Get-VMUseCredential -VM (Get-VM -Id $vm.Id)
             Stop-VMUseGuest -VM $vm -Credential $credential
-            Write-Park "'$($vm.Name)' was shut down."
+            Write-Park "'$($vm.Name)' was shut down$(if ($gpu -and -not $ShutDown) { ' instead of saved: it has a share of the host''s GPU' })."
         } else {
             Save-VM -VM $vm
             if ((Get-VM -Id $vm.Id).State -ne 'Saved') { throw "'$($vm.Name)' is $((Get-VM -Id $vm.Id).State) after saving its state." }

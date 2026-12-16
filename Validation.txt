@@ -1,3 +1,39 @@
+The host's GPU in a test VM: Set-VMGpu.ps1; VMS v10 with a real H.264 camera - 2026-12-16.
+
+- New vm-use\scripts\Set-VMGpu.ps1 and references\gpu.md. Park-TestVM.ps1
+  shuts down a VM that has the GPU instead of saving its state; Show-VMs.ps1
+  names such a VM; new helper Test-VMUseGpu. The GPU is added per test VM and
+  not in a template: New-TestVM.ps1 copies disks only and checkpoints the
+  copy, and Hyper-V refuses Save-VM and Checkpoint-VM, running or Off, while
+  a GPU partition is attached (tried by hand 2026-12-15).
+- Checked live on this host (Windows 11 build 26300, NVIDIA RTX A4000, driver
+  597.21) with copies of Windows 11 Template: New-TestVM.ps1 and
+  Set-VMGpu.ps1 in one call (GPU READY about two minutes after the copy);
+  run again (nothing copied); guest driver files made to differ and an old
+  folder added (GPU detached, files replaced, old folder gone); Remove
+  (memory settings back); added again with the files already there; a VM with
+  VMS v10; parking by hand and by the scheduled task as SYSTEM; the refusal
+  for a template. Reset-TestVM.ps1 with the GPU attached (2026-12-15).
+- VMS v10 (main build of 2026-12-15) with a borrowed Axis P1455-LE, H.264
+  1920x1080 at 30 fps, one live picture, 30 s measurements of Spotter's CPU
+  (share of 8 logical processors) and the host's nvidia-smi:
+  no GPU 4.5 and 5.0 % (H.264 CoreAVC SW);
+  GPU, default settings 2.2 and 2.3 %, decoder 0 % (H.264 CoreAVC SW);
+  GPU, custom decoding Nvidia 100% 2.6 and 3.0 %, decoder 7-16 %
+  (H.264 Nvidia HW). Without the GPU Spotter's Nvidia choice is disabled.
+- The same VM on the camera network: v10's recorder took the new address by
+  itself; with RTP over UDP "No signal", because the guest's firewall dropped
+  the packets (pktmon: "INET: receive inspection"): the installer's rules are
+  for Domain and Private, the network was Public. RTP over RTSP worked.
+- Connect-VMCameraNetwork.ps1, first real run: the VM moved and got a lease
+  about 14 s after it started, but the script reported that there was none.
+  Probably the lease time, which Windows gives in whole seconds, is compared
+  with a guest time that has fractions. Run again it succeeded. Not fixed.
+- Not checked: H.265; several cameras; VMS v9 with the GPU; VMS installed
+  after the GPU; Windows Server guests; two VMs with a GPU at once; a real
+  host driver update; parking by SYSTEM of a VM whose account only the
+  user's secrets file has.
+
 New skill vm-vms-use-camera: Connect-VMCameraNetwork.ps1, setting "Camera switch" - 2026-12-15.
 
 - Done by hand first, for MS-11249 on "Windows 11 Test MS-11249" (VMS

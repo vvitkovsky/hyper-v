@@ -1,6 +1,6 @@
 ---
 name: vm-use
-description: Use for any work with a Hyper-V test VM - listing VMs and templates, running commands or copying files in a VM, signing in on its console, screenshots, mouse and keyboard, parking, keeping a VM running, resetting it to its clean checkpoint, deleting a test VM. Entry point for the other vm-* skills, which create VMs and install and use VMS in them.
+description: Use for any work with a Hyper-V test VM - listing VMs and templates, running commands or copying files in a VM, signing in on its console, screenshots, mouse and keyboard, parking, keeping a VM running, giving it a share of the host's GPU, resetting it to its clean checkpoint, deleting a test VM. Entry point for the other vm-* skills, which create VMs and install and use VMS in them.
 ---
 
 # Hyper-V test VMs
@@ -18,6 +18,7 @@ are installed side by side and call each other's scripts.
 | List VMs, work in a VM, console, screenshots, parking, reset, delete | this one |
 | Save or check an account (Windows or VMS) | `vm-secrets` |
 | Create a test VM from a template | `vm-create-test` |
+| Give a test VM the host's GPU | this one, [GPU](references/gpu.md) |
 | Create a VM from a Windows ISO | `vm-create-new` |
 | Create, adopt or unregister a template with nightly updates | `vm-create-template` |
 | Bind a VMS license to a VM | `vm-vms-license` |
@@ -83,6 +84,8 @@ only when they ask.
 - [Desktop helpers](references/desktop.md): screenshots, mouse and keyboard
   of the basic session. `Invoke-VMDesktop.ps1` runs a text file of such
   actions in one call, for one UAC prompt.
+- [The host's GPU in a VM](references/gpu.md): `Set-VMGpu.ps1` adds or removes
+  it; what it rules out (saved-state parking, checkpoints).
 - [Resetting and deleting](references/reset-delete.md): `Reset-TestVM.ps1`
   and `Remove-TestVM.ps1`; each needs the user's explicit request for that VM.
 

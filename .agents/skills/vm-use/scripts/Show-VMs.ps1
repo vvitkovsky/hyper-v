@@ -38,6 +38,7 @@ foreach ($vm in $others) {
     if ($due) { $state+=", parks at $($due.ToString('HH:mm')) unless used" }
     Write-Host ("  {0}" -f $vm.Name)
     Write-Host ("      state {0}, checkpoints: {1}, {2} GB on disk, MAC {3}" -f $state,$(if ($checkpoints) { $checkpoints } else { 'none' }),[math]::Round((Get-VMUseDiskBytes $vm)/1GB,1),$macs)
+    if (Test-VMUseGpu $vm) { Write-Host "      has a share of the host's GPU: parking shuts it down, no checkpoints" }
     Write-Host ("      folder {0}, id {1}" -f $vm.ConfigurationLocation,$vm.Id)
 }
 

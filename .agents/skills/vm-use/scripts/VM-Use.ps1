@@ -41,6 +41,13 @@ function Get-VMUseDiskBytes {
     $bytes
 }
 
+function Test-VMUseGpu {
+    # Whether a share of the host's GPU is attached (Set-VMGpu.ps1). Hyper-V
+    # cannot save the state of such a VM or make checkpoints of it.
+    param([Parameter(Mandatory=$true)]$VM)
+    [bool]@(Get-VMGpuPartitionAdapter -VM $VM -ErrorAction SilentlyContinue).Count
+}
+
 function Get-VMUseTemplates {
     # The templates: every VM with "Template" in its name, and every VM
     # registered for nightly updates by vm-create-template. For each, whether

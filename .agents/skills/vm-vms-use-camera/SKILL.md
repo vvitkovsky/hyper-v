@@ -5,9 +5,9 @@ description: Test Mirasys VMS in a Hyper-V test VM with a real lab camera instea
 
 # A real lab camera in a VMS test VM
 
-Done once on VMS 9.10.2 (2026-12-15, MS-11249) with an Axis camera. A
-v10 VM on the camera network is not tested yet: trust your screenshots over
-this text and add what you confirm.
+Done on VMS 9.10.2 (2026-12-15, MS-11249) and on a v10 `main` build
+(2026-12-16), both with an Axis camera. Trust your screenshots over this text
+and add what you confirm.
 
 `<skills>` is the folder that holds this skill's folder. Read `vm-use` first
 for the wrapper and scope rules, and `vm-vms-use-v9` or `vm-vms-use-v10` for
@@ -45,13 +45,20 @@ setting `Camera switch`. The switch is the host's and stays between tests.
    System Manager keeps connecting to the recorder at the old one. In System
    Manager: System settings, **Change VMS server addresses**, double-click
    the recorder's row, enter the new address and confirm with the green
-   check twice.
+   check twice. Not needed in v10: the recorder showed its new address by
+   itself.
 4. **Add the camera** as `vm-vms-use-v9` adds a virtual one (Hardware, add
    device), with the camera's driver (`NewAxisIPCapture` for Axis) and its
    address. Type the login into the dialog's fields with the desktop
    actions `user <entry>` and `password <entry>` (vm-use, desktop helpers),
-   which never print it.
-5. **Check** live video in Spotter and, for LPR, that the recorder log
+   which never print it. In v10 both fields already hold text (`<default>`):
+   click the field and press Ctrl+A (`key 0x41 hold 0x11`) before each.
+5. **v10: "No signal" in Spotter.** The VMS installer's firewall rules are for
+   Domain and Private networks only, and Windows can take the cameras' network
+   for a Public one; it then drops the camera's UDP video. In System Manager:
+   Cameras, the camera, tab General, Transport Type `RTP over RTSP`. Leave the
+   guest's firewall as it is unless the user asks.
+6. **Check** live video in Spotter and, for LPR, that the recorder log
    (`C:\Program Files\DVMS\DVR\logs\DVRLog.txt` in v9) shows the camera's
    events.
 

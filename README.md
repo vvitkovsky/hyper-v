@@ -28,7 +28,7 @@ work in Claude Code and in Codex.
 
 | Skill | What it does |
 |---|---|
-| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Lists VMs, runs commands and copies files in a VM, signs in on its console, screenshots, mouse, keyboard, parking, reset to `clean`, deletion |
+| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Lists VMs, runs commands and copies files in a VM, signs in on its console, screenshots, mouse, keyboard, parking, the host's GPU, reset to `clean`, deletion |
 | [`vm-recording`](.agents/skills/vm-recording/SKILL.md) | A video of a VM's screen: MP4 for a time or while a list of actions runs, checked, with optional GIF or WebP |
 | [`vm-secrets`](.agents/skills/vm-secrets/SKILL.md) | Named accounts in `~\.vm\secrets.json`, encrypted for the Windows user; passwords are typed into a Windows dialog and never reach the agent |
 | [`vm-create-test`](.agents/skills/vm-create-test/SKILL.md) | A test VM copied from a template: own disks and computer name, started, signed in |
@@ -83,6 +83,10 @@ other's scripts, so they are installed as a set.
   is parked (state saved, memory freed) by a one-time task `VMUsePark-<VM ID>`
   and resumed at the next use. `Reset-TestVM.ps1` takes it back to `clean`
   and `Remove-TestVM.ps1` deletes it, each on the user's request.
+- **The host's GPU.** `Set-VMGpu.ps1` gives one test VM a share of the host's
+  NVIDIA GPU and copies the host's driver files into it; run it again after a
+  host driver update. Hyper-V cannot save the state of such a VM or make
+  checkpoints of it, so parking shuts it down, and templates never get one.
 - **The nightly run** is skipped when the host is off or asleep without wake
   timers, and is not caught up in the daytime. `Show-VMs.ps1` shows each
   template's last run. When Windows refuses to commit installed updates

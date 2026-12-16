@@ -176,8 +176,23 @@ it is known.
 - Playback in Spotter (the play-backwards button under the picture) showed
   recorded video in one try; it is not checked further here.
 
+## Decode video on the GPU
+
+In a VM with the host's GPU (vm-use `references/gpu.md`) Spotter draws with
+the GPU at once, but decodes in software until this is changed. In Spotter:
+File, Settings, tab **Video**, tick `Use custom decoding settings`, choose
+`Nvidia` for H.264 (and H.265), drag `How many streams are decoded with the
+display hardware` to 100%. The Save button is below a 1024x768 screen on that
+tab: switch to the tab General first, nothing is lost. `Nvidia` cannot be
+chosen when Spotter found no NVIDIA GPU at its start.
+
+To see which decoder is used, tick `Show codec` on the tab Display: the
+picture then says `H.264 Nvidia HW`, or `H.264 CoreAVC SW` for software. The
+virtual camera's `.wmv` clips are not decoded on the GPU; use a real camera
+(`vm-vms-use-camera`).
+
 ## Not covered
 
 The web clients, users and profiles, alarms, VCA and PTZ. Work them out on the
 console with screenshots, and add what you confirm here. Real lab cameras:
-`vm-vms-use-camera` (not yet tried with v10).
+`vm-vms-use-camera`.

@@ -125,5 +125,7 @@ to be open.
 - Report the final state and parking time, or that parking was cancelled. The
   overview shows `Saved (parked)` and pending parking times; a scheduled
   parking writes a line to `Park.log` in the VM's folder.
+- A VM with the host's GPU ([gpu.md](gpu.md)) is shut down when it is parked,
+  because Hyper-V cannot save its state.
 - A parked VM has a saved state. Restoring a checkpoint and deleting the VM
   both discard it. Templates are never parked.

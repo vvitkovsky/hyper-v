@@ -1,6 +1,6 @@
 ---
 name: vm-create-test
-description: Create a Hyper-V test VM as a copy of a template VM - a clean Windows machine for testing, named for a ticket, started, signed in and ready to use. Use when the user asks for a test VM, a clean VM, or a VM for a ticket. VMS is installed afterwards with vm-vms-license and vm-vms-install-v9 or v10.
+description: Create a Hyper-V test VM as a copy of a template VM - a clean Windows machine for testing, named for a ticket, started, signed in and ready to use, on request with the host's GPU. Use when the user asks for a test VM, a clean VM, or a VM for a ticket. VMS is installed afterwards with vm-vms-license and vm-vms-install-v9 or v10.
 ---
 
 # Create a test VM from a template
@@ -48,3 +48,7 @@ Tell the user a UAC prompt will appear. A copy takes a few minutes.
 
 The Windows account of the copy is its template's; `Get-VMUseCredential`
 finds it. Continue with `vm-use` to work in the VM.
+
+When the user wants the host's GPU in the VM, add `Set-VMGpu.ps1` as a second
+step of the same call: vm-use `references/gpu.md` has the command and what a
+GPU rules out. A GPU is added to the test VM, never to its template.
