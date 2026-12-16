@@ -23,6 +23,7 @@ are installed side by side and call each other's scripts.
 | Bind a VMS license to a VM | `vm-vms-license` |
 | Install VMS in a test VM | `vm-vms-install-v9`, `vm-vms-install-v10` |
 | Sign in to VMS applications, add a virtual camera | `vm-vms-use-v9`, `vm-vms-use-v10` |
+| Test VMS with a real lab camera (camera network) | `vm-vms-use-camera` |
 | Record a video of a VM's screen | `vm-recording` |
 
 ## Run every VM operation through the wrapper
@@ -71,8 +72,8 @@ the choices and ask.
 
 Folders and defaults come from `~\.vm\settings.md`, which the scripts read
 themselves and create with defaults on first use: OS images, VM folder,
-template folder, default template, VMS builds, VMS license, camera clips and
-VM hardware. Do not ask the user for a path that is in it, and change a value
+template folder, default template, VMS builds, VMS license, camera clips, the
+camera switch and VM hardware. Do not ask the user for a path that is in it, and change a value
 only when they ask.
 
 ## Work in a VM

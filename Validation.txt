@@ -1,3 +1,26 @@
+New skill vm-vms-use-camera: Connect-VMCameraNetwork.ps1, setting "Camera switch" - 2026-12-15.
+
+- Done by hand first, for MS-11249 on "Windows 11 Test MS-11249" (VMS
+  9.10.2) with a borrowed Axis lab camera (P1455-LE): on the Default Switch
+  the guest reached the camera, but RTP over UDP and the Axis LPR push
+  events did not reach the recorder. An external switch "External
+  TestNetwork" bound to the host adapter "TestNetwork" (AllowManagementOS)
+  gave the guest a DHCP address in 172.16.16.0/24; video over UDP and the
+  LPR events then arrived, seen as "METADATA from AXIS" lines in
+  C:\Program Files\DVMS\DVR\logs\DVRLog.txt. System Manager kept the
+  recorder's old address until it was changed under Change VMS server
+  addresses. The camera was added with the driver NewAxisIPCapture.
+- New vm-vms-use-camera\scripts\Connect-VMCameraNetwork.ps1 does the move
+  (never creates the switch), waits for a DHCP lease obtained after the
+  move, can check TCP to the camera, and re-arms parking. A review found
+  and fixed: an old-switch lease reported as the new address, a one-shot
+  camera check, guest calls not retried, parking not re-armed, the camera
+  login outside vm-secrets, switch creation left open. Show-VMs.ps1 lists
+  the new setting. Checked: parses under Windows PowerShell 5.1, ASCII.
+- Not checked: the script itself was not run (the test VM was deleted
+  before it was written); moving a VM back to the Default Switch; typing a
+  camera login from a vm-secrets entry; a VMS v10 VM on the camera network.
+
 Nightly runs after the compaction, refused update commit - 2026-12-14.
 
 - Read the task history, the run logs and, with each template's disk

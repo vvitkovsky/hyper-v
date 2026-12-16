@@ -51,7 +51,7 @@ Write-Host ("  Host memory: {0:N1} GB free of {1:N1} GB" -f ($memory.FreePhysica
 
 Write-Host ''
 Write-Host "SETTINGS ($(Get-VMSettingsPath))"
-foreach ($name in 'VM folder','Template folder','Default template','OS images','VMS builds','VMS license','Camera clips') {
+foreach ($name in 'VM folder','Template folder','Default template','OS images','VMS builds','VMS license','Camera clips','Camera switch') {
     Write-Host ("  {0,-17} {1}" -f $name,(Get-VMSetting $name -AllowEmpty))
 }
 Write-Host ''

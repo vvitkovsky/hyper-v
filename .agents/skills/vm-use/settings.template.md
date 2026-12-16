@@ -20,3 +20,4 @@ folder.
 | VMS license | ~\.vm\License.lic | License file that is re-signed for each VM |
 | VMS storage GB | 200 | Size of the recording disk D: added before VMS is installed |
 | Camera clips | \\rdfileserver\utils\Videos\Wmv | Folder of .wmv files played as virtual cameras |
+| Camera switch | | External virtual switch on the lab cameras' network, for tests with real cameras |

@@ -85,6 +85,11 @@ Type them on the console with `Send-VMUseText -VM $vm -Text $app.UserName` and
 command line or a log, or write them to a file. The VMS sign-in steps are in
 `vm-vms-use-v9` and `vm-vms-use-v10`.
 
+## Network for lab cameras
+
+A test with a real lab camera needs the VM on the host's external switch
+(setting `Camera switch`): see `vm-vms-use-camera`.
+
 ## Parking
 
 A running VM holds host memory. A test VM that nobody uses is **parked**: its

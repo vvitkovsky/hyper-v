@@ -178,5 +178,6 @@ it is known.
 
 ## Not covered
 
-The web clients, users and profiles, alarms, VCA, PTZ and real cameras. Work
-them out on the console with screenshots, and add what you confirm here.
+The web clients, users and profiles, alarms, VCA and PTZ. Work them out on the
+console with screenshots, and add what you confirm here. Real lab cameras:
+`vm-vms-use-camera` (not yet tried with v10).

@@ -39,6 +39,7 @@ work in Claude Code and in Codex.
 | [`vm-vms-install-v10`](.agents/skills/vm-vms-install-v10/SKILL.md) | VMS v10 installed with its four product setups in a test VM |
 | [`vm-vms-use-v9`](.agents/skills/vm-vms-use-v9/SKILL.md) | Using VMS v9 in a VM: applications, sign-in, a virtual camera |
 | [`vm-vms-use-v10`](.agents/skills/vm-vms-use-v10/SKILL.md) | The same for VMS v10 |
+| [`vm-vms-use-camera`](.agents/skills/vm-vms-use-camera/SKILL.md) | A real lab camera in a VMS test VM: the VM on the host's external switch for the cameras' network, the recorder's new address, the camera added |
 
 Each skill is a folder under `.agents/skills` with a `SKILL.md`, an
 `agents/openai.yaml` and its `scripts`. The scripts do the work; the skill
@@ -63,7 +64,8 @@ other's scripts, so they are installed as a set.
 
 - **Settings**, one file per user: `~\.vm\settings.md`, a table with the OS
   images folder, the VM and template folders, the default template, the VMS
-  build share, the license file, the camera clips folder and VM hardware. The
+  build share, the license file, the camera clips folder, the switch for lab
+  cameras and VM hardware. The
   scripts read it themselves; the template is
   [`settings.template.md`](.agents/skills/vm-use/settings.template.md).
 - **Accounts**, one file per user: `~\.vm\secrets.json`. `vm-default` is the

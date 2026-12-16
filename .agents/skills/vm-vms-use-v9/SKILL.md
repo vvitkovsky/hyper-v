@@ -156,5 +156,6 @@ recorder's own folder as a camera, in a loop.
 
 ## Not covered
 
-System Monitor, users and profiles, alarms, VCA, PTZ and real cameras. Work
-them out on the console with screenshots, and add what you confirm here.
+System Monitor, users and profiles, alarms, VCA and PTZ. Work them out on the
+console with screenshots, and add what you confirm here. Real lab cameras:
+`vm-vms-use-camera`.

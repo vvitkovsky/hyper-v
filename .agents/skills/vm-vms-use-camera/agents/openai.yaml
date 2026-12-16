@@ -1,0 +1,4 @@
+interface:
+  display_name: "VMS use camera"
+  short_description: "Test VMS in a test VM with a real lab camera"
+  default_prompt: "Use $vm-vms-use-camera to connect my VMS test VM to a borrowed lab camera."

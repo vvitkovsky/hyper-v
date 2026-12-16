@@ -30,6 +30,8 @@ follow it before doing anything else.
   installing VMS.
 - [`vm-vms-use-v9`](.agents/skills/vm-vms-use-v9/SKILL.md),
   [`vm-vms-use-v10`](.agents/skills/vm-vms-use-v10/SKILL.md): using VMS.
+- [`vm-vms-use-camera`](.agents/skills/vm-vms-use-camera/SKILL.md): a real
+  lab camera in a VMS test VM.
 
 A new skill needs its folder with `SKILL.md` and `agents/openai.yaml`, a line
 here and in `README.md`, and `scripts\install\register-skills.cmd` run again
