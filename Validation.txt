@@ -1,3 +1,27 @@
+Review of the GPU change: Set-VMGpu.ps1, parking, Register-Template.ps1, lease check - 2026-12-16.
+
+- Found by a review of the change below and fixed. All checked live on a
+  Windows 11 VM with VMS v10, unless marked otherwise:
+  a driver copy that stopped half way was taken for complete by the next run
+  (unpacking made to fail: GPU FAILED with the VM's state, and the next run
+  copies again);
+  driver files in use could not be replaced: the v10 recorder has nvcuda.dll
+  loaded even without a GPU (replaced while it did, with the GPU detached and
+  attached; no old files left after the restart);
+  parking a VM with a GPU failed when SYSTEM has no account for it (Hyper-V
+  shuts Windows down now; checked signed in and with the sign-in screen up,
+  with the account lookup made to fail and not as SYSTEM);
+  Register-Template.ps1 refuses a VM with a GPU; the dry run of
+  Reset-TestVM.ps1 names the GPU.
+- Not provoked: a failed console sign-in no longer turns GPU READY into GPU
+  FAILED; the driver check waits for a Windows that does not answer yet; the
+  guest's temporary files are removed when copying them fails.
+- Connect-VMCameraNetwork.ps1: the lease time has whole seconds (seen:
+  10:25:14.000), so the guest time it is compared with is cut to the second.
+  The VM moved to the Default Switch and back, READY both times.
+- All skills: every skill, script and link they name is in this repository.
+- Not checked: a real host driver update; VMS v9; LPR in v10.
+
 The host's GPU in a test VM: Set-VMGpu.ps1; VMS v10 with a real H.264 camera - 2026-12-16.
 
 - New vm-use\scripts\Set-VMGpu.ps1 and references\gpu.md. Park-TestVM.ps1

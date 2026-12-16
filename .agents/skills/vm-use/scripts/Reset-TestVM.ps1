@@ -44,6 +44,7 @@ try {
     Write-Host "VM:         $($vm.Name) ($($vm.Id)), $($vm.State)$(if ($vm.State -eq 'Saved') { ' (parked; its saved state is discarded)' })"
     Write-Host ("Checkpoint: '{0}' of {1:yyyy-MM-dd HH:mm}; everything done in the VM since then is discarded" -f $checkpoint.Name,$checkpoint.CreationTime)
     if ($products) { Write-Host "Installed now, gone afterwards unless the checkpoint has it: $products" }
+    if (Test-VMUseGpu $vm) { Write-Host "Share of the host's GPU: gone afterwards unless the checkpoint has it; Set-VMGpu.ps1 adds it again" }
     $storage=@(Get-VMHardDiskDrive -VM $vm | Where-Object { (Split-Path -Leaf $_.Path) -eq 'Storage.vhdx' } | ForEach-Object { $_.Path })
     if ($storage.Count) { Write-Host "Kept on the host: $($storage -join ', ') (detached by the restore; the VMS install scripts attach it again)" }
     Write-Host "Afterwards: $(if ($Start) { "started$(if (-not $NoSignIn) { ', signed in on the console' }), parking armed" } else { 'as the checkpoint has it, not started, no parking pending' })"

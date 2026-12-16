@@ -10,7 +10,7 @@ VM with VMS that includes VMS itself** and the license file inside the VM: the
 `clean` checkpoint predates the installation. The license copy in the VM's
 folder on the host stays valid, because the MAC address is static, and the
 `Storage.vhdx` disk keeps its recordings; the install script attaches it
-again.
+again. A share of the host's GPU is gone too ([gpu.md](gpu.md) adds it again).
 
 Restore only when the user asks for a clean machine. When a task needs one and
 the user has not asked, say what the restore will discard and wait. Bring logs

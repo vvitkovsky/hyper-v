@@ -47,8 +47,8 @@ setting `Camera switch`. The switch is the host's and stays between tests.
    the recorder's row, enter the new address and confirm with the green
    check twice. Not needed in v10: the recorder showed its new address by
    itself.
-4. **Add the camera** as `vm-vms-use-v9` adds a virtual one (Hardware, add
-   device), with the camera's driver (`NewAxisIPCapture` for Axis) and its
+4. **Add the camera** as `vm-vms-use-v9` or `vm-vms-use-v10` adds a virtual
+   one (Hardware, add device), with the camera's driver (`NewAxisIPCapture` for Axis) and its
    address. Type the login into the dialog's fields with the desktop
    actions `user <entry>` and `password <entry>` (vm-use, desktop helpers),
    which never print it. In v10 both fields already hold text (`<default>`):
@@ -59,8 +59,9 @@ setting `Camera switch`. The switch is the host's and stays between tests.
    Cameras, the camera, tab General, Transport Type `RTP over RTSP`. Leave the
    guest's firewall as it is unless the user asks.
 6. **Check** live video in Spotter and, for LPR, that the recorder log
-   (`C:\Program Files\DVMS\DVR\logs\DVRLog.txt` in v9) shows the camera's
-   events.
+   (`C:\Program Files\DVMS\DVR\logs\DVRLog.txt` in v9, the folder
+   `C:\Program Files\Mirasys VMS\VmsRecorderService\logs` in v10) shows the
+   camera's events. LPR is not tested in v10.
 
 ## Afterwards
 

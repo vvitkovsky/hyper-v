@@ -223,7 +223,7 @@ function Register-VMUsePark {
     $trigger=New-ScheduledTaskTrigger -Once -At $due
     $principal=New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
-    $description="Park test VM '$($current.Name)' when it has not been used for $AfterMinutes minutes: $(if ($ShutDown) { 'shut Windows down' } else { 'save its state' }). Registered by the vm-use skill; postponed while a script is using the VM."
+    $description="Park test VM '$($current.Name)' when it has not been used for $AfterMinutes minutes: $(if ($ShutDown -or (Test-VMUseGpu $current)) { 'shut Windows down' } else { 'save its state' }). Registered by the vm-use skill; postponed while a script is using the VM."
     Register-ScheduledTask -TaskName (Get-VMUseParkTaskName $current) -Description $description -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
     $due
 }

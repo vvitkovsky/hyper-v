@@ -62,8 +62,17 @@ try {
         if ($state -notin @('Running','Paused')) { Write-Park "'$($vm.Name)' is $state; nothing to park." }
         elseif ($ShutDown -or $gpu) {
             if ($state -eq 'Paused') { Resume-VM -VM $vm }
-            $credential=Get-VMUseCredential -VM (Get-VM -Id $vm.Id)
-            Stop-VMUseGuest -VM $vm -Credential $credential
+            # SYSTEM finds no account for a VM whose account is only in the
+            # user's secrets file. Hyper-V's own shutdown needs none; -Force
+            # makes it work on a locked Windows too.
+            $credential=$null
+            try { $credential=Get-VMUseCredential -VM (Get-VM -Id $vm.Id) }
+            catch { Write-Park "No account for '$($vm.Name)' here; Hyper-V shuts Windows down." }
+            if ($credential) { Stop-VMUseGuest -VM $vm -Credential $credential }
+            else {
+                Stop-VM -VM $vm -Force
+                if ((Get-VM -Id $vm.Id).State -ne 'Off') { throw "'$($vm.Name)' is $((Get-VM -Id $vm.Id).State) after Hyper-V's shutdown." }
+            }
             Write-Park "'$($vm.Name)' was shut down$(if ($gpu -and -not $ShutDown) { ' instead of saved: it has a share of the host''s GPU' })."
         } else {
             Save-VM -VM $vm

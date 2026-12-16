@@ -71,6 +71,7 @@ try {
     $registration = Get-VMUpdateRegistration -VMName $VMName -BaseDirectory $VMTemplateBase
     $vm = $registration.VM
     if ($vm.CheckpointType -eq 'Disabled') { throw "Checkpoints are disabled for '$VMName'; enable them first." }
+    if (Test-VMUseGpu $vm) { throw "'$VMName' has a share of the host's GPU, and Hyper-V makes no checkpoint of such a VM, so the nightly update would fail. Take it away first: vm-use Set-VMGpu.ps1 with Remove." }
     if (@(Get-VMSnapshot -VM $vm | Where-Object Name -EQ $CheckpointName).Count -gt 1) { throw "More than one checkpoint is named '$CheckpointName'. Give them unique names first." }
     if ($existing -and $existing.State -eq 'Running') { throw 'Maintenance is running. Wait for it to finish before registering again.' }
     if ((Test-Path -LiteralPath $root) -and ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'The state folder is a reparse point.' }

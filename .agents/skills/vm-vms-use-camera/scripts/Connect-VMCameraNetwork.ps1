@@ -47,14 +47,16 @@ try {
 
     # The guest's IPv4 addresses and whether it uses DHCP; with -Since only
     # addresses of leases obtained after that guest time, so a lease left
-    # from the old switch never counts as the new one.
+    # from the old switch never counts as the new one. Windows gives the lease
+    # time in whole seconds, so Since is cut to the second as well.
     $readGuest={
         param($Since)
+        if ($Since) { $Since=([datetime]$Since).AddTicks(-(([datetime]$Since).Ticks % [TimeSpan]::TicksPerSecond)) }
         $configs=@(Get-CimInstance Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=TRUE')
         [pscustomobject]@{
             Now=Get-Date
             Dhcp=@($configs | Where-Object DHCPEnabled).Count -gt 0
-            Addresses=@($configs | Where-Object { -not $Since -or ($_.DHCPEnabled -and $_.DHCPLeaseObtained -gt $Since) } |
+            Addresses=@($configs | Where-Object { -not $Since -or ($_.DHCPEnabled -and $_.DHCPLeaseObtained -ge $Since) } |
                 ForEach-Object { $_.IPAddress } | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' -and $_ -notlike '169.254.*' })
         }
     }

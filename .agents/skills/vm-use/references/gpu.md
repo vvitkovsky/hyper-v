@@ -19,7 +19,7 @@ installation; the other order is not tested.
 | Parameter | Meaning |
 |---|---|
 | `Name` | the test VM; templates are refused |
-| `Remove` | take the GPU away again; the driver files stay in the guest |
+| `Remove` | take the GPU away again; a running VM is restarted for it, and the driver files stay in the guest |
 | `NoSignIn` | do not sign in on the console afterwards |
 | `NoPark` | keep the VM running afterwards |
 
@@ -27,7 +27,9 @@ installation; the other order is not tested.
   three minutes), attaches the GPU and restarts Windows: **open programs in
   the VM close**.
 - Exit 0 and `GPU READY: '<vm>' uses <GPU>` after the guest's driver answered
-  (`nvidia-smi`), or `GPU REMOVED`; exit 1 and `GPU FAILED: <reason>`.
+  (`nvidia-smi`), or `GPU REMOVED`; exit 1 and `GPU FAILED: <reason>`
+  with the VM's state and whether it has the GPU now. `NOT signed in` in a
+  `GPU READY` line concerns the console only; the GPU works.
 - **After a host driver update** run it again: the guest's files must be the
   host's version, and it replaces them when they are not.
 
@@ -36,8 +38,11 @@ installation; the other order is not tested.
 - Hyper-V cannot save the VM's state. Parking shuts Windows down instead, so
   programs do not continue where they were. A VM used for a long test by hand
   is better kept running (`Park-TestVM.ps1` with `Cancel=$true`).
+- Scheduled parking runs as SYSTEM, which cannot read the user's saved
+  accounts. Without another account for the VM, Hyper-V shuts Windows down.
 - Hyper-V refuses checkpoints. Make a wanted checkpoint first, or use
-  `Remove`, make it, and add the GPU again.
+  `Remove`, make it, and add the GPU again. Restoring any such checkpoint
+  takes the GPU away.
 - `Reset-TestVM.ps1` works. `clean` predates the GPU, so afterwards the VM
   has no GPU; run `Set-VMGpu.ps1` again.
 
