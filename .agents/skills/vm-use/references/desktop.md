@@ -69,7 +69,8 @@ with `shot` and read it.
 The run prints one line per action and ends with `DESKTOP ACTIONS DONE` and
 the parking time (exit 0). A failing action ends it with `DESKTOP ACTIONS
 FAILED: <reason>` (exit 1) and a screenshot `failed.png`; the actions after
-it were not performed. `NoPark=$true` keeps the VM running afterwards.
+it were not performed. Leave parking armed between desktop calls. Use
+`NoPark=$true` only for an [explicit request to keep the VM running](../SKILL.md#keep-automatic-parking-armed).
 Desktop calls can be steps of one `-Steps` call with other scripts, for
 example after an install and before a check.
 

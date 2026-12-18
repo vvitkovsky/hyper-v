@@ -1,3 +1,13 @@
+vm-use parking guidance - 2026-12-18.
+
+- Checked the cancellation and postponement paths in VM-Use.ps1 and
+  Park-TestVM.ps1 against desktop and scheduled parking logs.
+- Live: Show-VMs.ps1 showed two running test VMs with no deadline.
+  Scheduled each by ID with Park-TestVM.ps1 -AfterMinutes 10. The final
+  overview confirmed both were running with parking due in 10 minutes.
+- Checked scheduling only. Did not wait for the timers to fire or test
+  a new cancellation. No runtime scripts changed.
+
 Review of the GPU change: Set-VMGpu.ps1, parking, Register-Template.ps1, lease check - 2026-12-16.
 
 - Found by a review of the change below and fixed. All checked live on a

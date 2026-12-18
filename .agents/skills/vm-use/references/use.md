@@ -22,9 +22,8 @@ Remove-PSSession $session
 
 - Begin guest work with `Start-VMUseVM`, whatever state the VM is in. It
   starts the VM from Off, resumes it when parked or paused, marks it as in use
-  while the script runs and arms the parking countdown. When the user wants
-  the VM kept running, add `-NoPark` in every later script until they release
-  it.
+  while the script runs and arms the parking countdown. Follow the
+  [parking rules](../SKILL.md#keep-automatic-parking-armed) in custom scripts too.
 - Address the VM by `$vm.Id` after resolving it, never by name again.
 - `VM-Use.ps1` also loads `Get-VMSetting`, `Get-VMSecret` and:
   - `Invoke-VMGuestCommand -VMId $vm.Id -Credential $cred -Script { ... }
@@ -115,13 +114,16 @@ to be open.
   cancelled, nothing to park, no parking was pending); exit 1 and
   `PARK FAILED: <reason>`, for example when another script is using the VM.
 
-- When the user wants a VM kept running: if it is Running, run
-  `Park-TestVM.ps1` with `Cancel=$true`; if it is Saved or Off, run a script
-  with `Start-VMUseVM -VM $vm -NoPark` (cancelling does not start a VM).
+- Only disable parking when the user explicitly asks to keep this VM
+  running. For a running VM, use `Park-TestVM.ps1` with `Cancel=$true`.
+  For a saved or stopped VM, use `Start-VMUseVM -VM $vm -NoPark`.
   Then check that the overview shows it Running with no parking time, and
-  say so. Every later script without a `NoPark` parameter arms parking again
-  (`Copy-VMSCameraClip.ps1`, `Test-VMSRecording.ps1`, the install scripts):
-  cancel again after them until the user says the VM is no longer needed.
+  say so. Pass `NoPark=$true` to later calls that support it while the
+  request applies. If a script such as `Copy-VMSCameraClip.ps1`,
+  `Test-VMSRecording.ps1` or an installer rearms parking during this time,
+  cancel it again afterwards.
+- When the user releases a running VM, rearm parking with `AfterMinutes=10` as
+  shown above. Closing the session never restores a cancelled timer.
 - Report the final state and parking time, or that parking was cancelled. The
   overview shows `Saved (parked)` and pending parking times; a scheduled
   parking writes a line to `Park.log` in the VM's folder.

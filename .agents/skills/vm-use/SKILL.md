@@ -64,10 +64,25 @@ many desktop steps, tell the user roughly how many to expect.
 Put it first in the `-Steps` of your first real call instead of spending a
 prompt on it alone, unless you need its answer to choose that call. Lists
 templates with their last nightly run and whether each is ready to copy, the
-other VMs with state
-and pending parking, free disk space and memory, the settings and the names
-of the saved accounts. Use the VM the user named; when it is unclear, show
-the choices and ask.
+other VMs with state and pending parking, free disk space and memory,
+the settings and the names of the saved accounts. Use the VM the user
+named. If the choice is unclear, show the options and ask.
+
+## Keep automatic parking armed
+
+- Start guest work with `Start-VMUseVM`. Leave the 10-minute timer armed
+  during long runs and between calls. The scheduled task postpones parking
+  while the script holds the VM lock.
+- Use `-NoPark`, `NoPark=$true` or `Park-TestVM.ps1 -Cancel` only when the
+  user explicitly asks to keep that VM running. This applies to every
+  companion skill and temporary script. Cancellation lasts beyond the session.
+- Before finishing, check the final `Show-VMs.ps1` overview, even after a
+  failed step. Append it to the last `-Steps` call when possible. If a
+  failure skipped the overview, run it separately.
+- Report each running test VM without a parking time. If your work left
+  a timer disabled by mistake, [rearm it](references/use.md#parking) for
+  10 minutes and verify the deadline. Leave unrelated VMs untouched and
+  respect explicit requests to keep a VM running.
 
 ## Settings
 

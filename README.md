@@ -79,9 +79,12 @@ other's scripts, so they are installed as a set.
   user's request. A copy starts from the template's `clean` checkpoint, also
   when an update run that did not finish left changes after it.
 - **A test VM** is an independent copy in its own folder with its own
-  computer name and a `clean` checkpoint. One that goes unused for 10 minutes
-  is parked (state saved, memory freed) by a one-time task `VMUsePark-<VM ID>`
-  and resumed at the next use. `Reset-TestVM.ps1` takes it back to `clean`
+  computer name and a `clean` checkpoint. A one-time task `VMUsePark-<VM ID>`
+  parks it after 10 minutes (state saved, memory freed). The timer postpones
+  while a script holds the VM lock. The VM resumes at the next use.
+  [vm-use](.agents/skills/vm-use/SKILL.md#keep-automatic-parking-armed)
+  cancels parking only on explicit request and checks for running test VMs
+  without a timer before finishing. `Reset-TestVM.ps1` takes it back to `clean`
   and `Remove-TestVM.ps1` deletes it, each on the user's request.
 - **The host's GPU.** `Set-VMGpu.ps1` gives one test VM a share of the host's
   NVIDIA GPU and copies the host's driver files into it; run it again after a
