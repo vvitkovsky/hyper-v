@@ -50,6 +50,7 @@ try {
     if ($Ticket) {
         if ($Ticket -notmatch '^[A-Za-z][A-Za-z0-9]*-\d+$') { throw "'$Ticket' is not a Jira key such as MS-1234." }
         $Ticket=$Ticket.ToUpperInvariant()
+        if (!$global:VMUseWork) { $global:VMUseWork=$Ticket }
     }
 
     # Names: '<template> Test [<ticket>] [<label>]', and a computer name with the ticket.
@@ -84,6 +85,7 @@ try {
     $drive=[IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Destination))
     $freeGB=(New-Object IO.DriveInfo $drive).AvailableFreeSpace/1GB
     $neededGB=$template.SizeGB+5
+    Show-VMUseCapacity (Get-VM -Id $template.Id) $Destination $neededGB
     if ($freeGB -lt $neededGB) { throw ("Drive {0} has {1:N0} GB free; a copy of '{2}' needs about {3:N0} GB." -f $drive,$freeGB,$TemplateName,$neededGB) }
 
     $after=if ($NoStart) { 'left Off' } elseif ($NoSignIn) { 'started, parking armed' } else { 'started, signed in on the console, parking armed' }
@@ -99,6 +101,8 @@ try {
     Write-Host ''
     Write-Host "Copying the template to $Destination, please wait..."
     $copy=Copy-VMTemplate -TemplateName $TemplateName -Name $Name -Destination $Destination -CheckpointName $template.Checkpoint
+    $created=Lock-VMUseTest (Get-VM -Id $copy.Id)
+    if ($global:VMUseWork) { Set-VMUseWork $created }
     # Get-VMUseCredential reads the source template from this note.
     $note="Copied from template '$TemplateName' on $(Get-Date -Format 'yyyy-MM-dd') by the vm-create-test skill."
     Set-VM -VM (Get-VM -Id $copy.Id) -Notes $note

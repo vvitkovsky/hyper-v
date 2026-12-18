@@ -28,8 +28,8 @@ work in Claude Code and in Codex.
 
 | Skill | What it does |
 |---|---|
-| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Lists VMs, runs commands and copies files in a VM, signs in on its console, screenshots, mouse, keyboard, parking, the host's GPU, reset to `clean`, deletion |
-| [`vm-recording`](.agents/skills/vm-recording/SKILL.md) | A video of a VM's screen: MP4 for a time or while a list of actions runs, checked, with optional GIF or WebP |
+| [`vm-use`](.agents/skills/vm-use/SKILL.md) | Entry point. Inventory, task ownership, health, guest commands, files, console, parking, GPU, checkpoints, network tests and deletion |
+| [`vm-recording`](.agents/skills/vm-recording/SKILL.md) | Record a test VM to MP4 with optional GIF, WebP and timestamped test reports |
 | [`vm-secrets`](.agents/skills/vm-secrets/SKILL.md) | Named accounts in `~\.vm\secrets.json`, encrypted for the Windows user; passwords are typed into a Windows dialog and never reach the agent |
 | [`vm-create-test`](.agents/skills/vm-create-test/SKILL.md) | A test VM copied from a template: own disks and computer name, started, signed in |
 | [`vm-create-new`](.agents/skills/vm-create-new/SKILL.md) | A VM with fresh Windows from an ISO: default administrator, all updates, checkpoint `clean` |
@@ -84,8 +84,9 @@ other's scripts, so they are installed as a set.
   while a script holds the VM lock. The VM resumes at the next use.
   [vm-use](.agents/skills/vm-use/SKILL.md#keep-automatic-parking-armed)
   cancels parking only on explicit request and checks for running test VMs
-  without a timer before finishing. `Reset-TestVM.ps1` takes it back to `clean`
-  and `Remove-TestVM.ps1` deletes it, each on the user's request.
+  without a timer before finishing. `Reset-TestVM.ps1` restores `clean` or
+  a selected checkpoint and `Remove-TestVM.ps1` deletes the VM. Each
+  requires the user's request for that VM.
 - **The host's GPU.** `Set-VMGpu.ps1` gives one test VM a share of the host's
   NVIDIA GPU and copies the host's driver files into it; run it again after a
   host driver update. Hyper-V cannot save the state of such a VM or make
@@ -110,6 +111,31 @@ other's scripts, so they are installed as a set.
   use skills keep ready files in their `actions` folders; with those, a VMS
   test VM with a camera and live video (v9 or v10) is one call of about 20
   minutes.
+
+## Managing local test VMs
+
+Start with [the inventory and examples](.agents/skills/vm-use/references/management.md).
+New ticketed VMs remember their work key across sessions. Pass the same
+`-Work MS-1234` to `Invoke-Elevated.ps1` when resuming the task. Existing
+VMs can be assigned explicitly. The key helps coordinate work, and a
+per-VM lock prevents simultaneous operations.
+
+- Use `Show-VMs.ps1` for resources, owners, holds and parking history.
+  Inventory is read-only by default. Scope `-RepairParking` to the test
+  VMs used by the task. For long tests, a timed hold expires automatically.
+- `Test-VMHealth.ps1` checks Windows and Hyper-V without starting the VM.
+  A TCP target is optional. Creation and resume report available resources.
+- Preview a named checkpoint or temporary network disconnection with
+  `-WhatIf`. The network test schedules and verifies an automatic reconnect
+  before disconnecting any guest adapter. Keep this checkout in place
+  until the guest connections are restored.
+- [Desktop evidence](.agents/skills/vm-use/references/desktop.md#evidence)
+  records steps, pixel checks and screenshots in Markdown and JSON.
+  Check screenshots marked `REVIEW` manually.
+
+Run `.\scripts\tests\Test-LocalManagement.ps1` under Windows PowerShell
+5.1 with the Hyper-V module installed for offline regression checks.
+The tests use simulated VMs, Task Scheduler and recording jobs.
 
 ## Requirements
 

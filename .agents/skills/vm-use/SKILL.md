@@ -1,6 +1,6 @@
 ---
 name: vm-use
-description: Use for any work with a Hyper-V test VM - listing VMs and templates, running commands or copying files in a VM, signing in on its console, screenshots, mouse and keyboard, parking, keeping a VM running, giving it a share of the host's GPU, resetting it to its clean checkpoint, deleting a test VM. Entry point for the other vm-* skills, which create VMs and install and use VMS in them.
+description: Use for Hyper-V test VM inventory, resources, task ownership, guest health, commands, files, console control, evidence, parking, timed holds, network interruption tests, GPU sharing, named checkpoints, reset and deletion. Entry point for the other vm-* skills.
 ---
 
 # Hyper-V test VMs
@@ -16,6 +16,7 @@ are installed side by side and call each other's scripts.
 | Task | Skill |
 |---|---|
 | List VMs, work in a VM, console, screenshots, parking, reset, delete | this one |
+| Assign a task, check health, hold, repair parking, checkpoint or disconnect a guest | [Local VM management](references/management.md) |
 | Save or check an account (Windows or VMS) | `vm-secrets` |
 | Create a test VM from a template | `vm-create-test` |
 | Give a test VM the host's GPU | this one, [GPU](references/gpu.md) |
@@ -28,6 +29,12 @@ are installed side by side and call each other's scripts.
 | Record a video of a VM's screen | `vm-recording` |
 
 ## Run every VM operation through the wrapper
+
+For an assigned VM, pass the task's `-Work` to **the wrapper** on every
+call, including calls to other skills. One key covers all steps. New ticket
+VMs use their ticket key by default. Check the overview first. Only use
+the recorded key when resuming that work. If it belongs to another task,
+stop and ask its owner. Respect busy refusals even on the same task.
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<script.ps1>' -Parameters @{ Name='...' }
@@ -73,12 +80,15 @@ named. If the choice is unclear, show the options and ask.
 - Start guest work with `Start-VMUseVM`. Leave the 10-minute timer armed
   during long runs and between calls. The scheduled task postpones parking
   while the script holds the VM lock.
-- Use `-NoPark`, `NoPark=$true` or `Park-TestVM.ps1 -Cancel` only when the
+- Prefer a [timed hold](references/management.md#parking) for an unattended
+  run with a known duration. Use `-NoPark`, `NoPark=$true` or `Park-TestVM.ps1 -Cancel` only when the
   user explicitly asks to keep that VM running. This applies to every
   companion skill and temporary script. Cancellation lasts beyond the session.
-- Before finishing, check the final `Show-VMs.ps1` overview, even after a
-  failed step. Append it to the last `-Steps` call when possible. If a
-  failure skipped the overview, run it separately.
+- Before finishing, check the final `Show-VMs.ps1` overview. For guest work,
+  pass `RepairParking=@($name)` for the VMs used in this task to recover
+  failed, overdue or missing managed timers automatically. Omit it for
+  read-only inventory. Append the overview to the last `-Steps` call when
+  possible. If a failure skipped the overview, run it separately.
 - Report each running test VM without a parking time. If your work left
   a timer disabled by mistake, [rearm it](references/use.md#parking) for
   10 minutes and verify the deadline. Leave unrelated VMs untouched and
@@ -105,6 +115,10 @@ only when they ask.
   and `Remove-TestVM.ps1`; each needs the user's explicit request for that VM.
 
 ## Scope
+
+- Assigning or releasing existing VMs, creating or restoring a checkpoint
+  and interrupting a guest network each require the user's request for
+  that VM. A health check never authorizes a restart or repair.
 
 - Creating a VM, installing software in one, running tests in one, restoring
   a checkpoint and deleting one each need the user's request for that step.

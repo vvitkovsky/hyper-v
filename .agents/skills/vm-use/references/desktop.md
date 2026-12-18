@@ -74,6 +74,29 @@ it were not performed. Leave parking armed between desktop calls. Use
 Desktop calls can be steps of one `-Steps` call with other scripts, for
 example after an install and before a check.
 
+## Evidence
+
+Use `EvidenceName='demo'` with `Invoke-VMDesktop.ps1` for screenshots and
+reports, or `Evidence=$true` with `Record-VMDesktop.ps1` for a video too.
+Use a new name each time. Write public, literal labels only.
+
+```text
+step Open the camera
+dblclick 180 260
+waitfor 10 54 38 #ffffff
+check Camera 1 shows moving video
+shot live
+```
+
+`step` records a timestamped label. `waitfor` reports the expected and
+observed pixels and whether they matched. `check` saves a screenshot and
+marks it REVIEW. Verify the actual expectation separately, using the clip
+for motion. A successful sequence alone never proves that video is live.
+The Markdown report links to the screenshots. The JSON timeline includes
+UTC and elapsed seconds. Both include failures when actions stop early.
+Keep account details, passwords and other sensitive content out of labels
+and captured screens.
+
 ## See and control the desktop from your own script
 
 In a script run through `Invoke-Elevated.ps1`, load `VM-Use.ps1` and start or

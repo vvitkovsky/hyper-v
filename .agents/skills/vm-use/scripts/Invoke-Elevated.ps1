@@ -41,7 +41,8 @@ param(
     [string]$ScriptPath,
     [hashtable]$Parameters = @{},
     [object[]]$Steps,
-    [string]$LogPath
+    [string]$LogPath,
+    [ValidatePattern('\A[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\z')][string]$Work
 )
 $ErrorActionPreference='Stop'
 
@@ -119,6 +120,7 @@ for ($index=0; $index -lt $commands.Count; $index++) {
 }
 $inner=@"
 `$ProgressPreference='SilentlyContinue'
+`$global:VMUseWork=$(ConvertTo-ArgumentLiteral ([string]$Work))
 `$log=$(ConvertTo-ArgumentLiteral $LogPath)
 `$encoding=New-Object Text.UTF8Encoding(`$false)
 function Write-Line([string]`$Text) {

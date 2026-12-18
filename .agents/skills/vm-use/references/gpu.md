@@ -37,7 +37,7 @@ installation; the other order is not tested.
 
 - Hyper-V cannot save the VM's state. Parking shuts Windows down instead, so
   programs do not continue where they were. A VM used for a long test by hand
-  is better kept running (`Park-TestVM.ps1` with `Cancel=$true`).
+  can use a [timed hold](management.md#parking) with a reason.
 - Scheduled parking runs as SYSTEM, which cannot read the user's saved
   accounts. Without another account for the VM, Hyper-V shuts Windows down.
 - Hyper-V refuses checkpoints. Make a wanted checkpoint first, or use

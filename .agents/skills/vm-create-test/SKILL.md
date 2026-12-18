@@ -21,6 +21,13 @@ its wrapper, log and scope rules apply here.
 
 Tell the user a UAC prompt will appear. A copy takes a few minutes.
 
+The plan reports estimated startup RAM and disk needs, including the
+temporary boot to rename Windows. Report capacity warnings before creating.
+`Ticket` assigns the copy to that work unless the wrapper has an explicit
+`-Work` key. For all later calls, pass the same key to `Invoke-Elevated.ps1`
+as described in [vm-use](../vm-use/references/management.md#ownership).
+Without either key the VM starts unassigned.
+
 | Parameter | Meaning |
 |---|---|
 | `TemplateName` | default: the `Default template` setting. `Show-VMs.ps1` (vm-use) lists the templates and whether each is ready |

@@ -163,7 +163,8 @@ function Invoke-VMUseDesktopActions {
         [Parameter(Mandatory)]$VM,
         [Parameter(Mandatory)][string[]]$Lines,
         [Parameter(Mandatory)][string]$Folder,
-        [string[]]$Values = @()
+        [string[]]$Values = @(),
+        $Evidence
     )
     $map = @{}
     foreach ($pair in $Values) {
@@ -172,6 +173,10 @@ function Invoke-VMUseDesktopActions {
     }
     $actions = @($Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notlike '#*' } | ForEach-Object {
         $line = $_
+        if ($line -match '^(?:(?:also|if\s+\S+\s+\S+\s+\S+)\s+)*(step|check)\b') {
+            if (!$Evidence) { throw 'Enable evidence for step and check actions.' }
+            if ($line -match '\{[A-Za-z][A-Za-z0-9_]*\}') { throw 'Use literal public labels in evidence.' }
+        }
         foreach ($key in $map.Keys) { $line = $line.Replace('{' + $key + '}', $map[$key]) }
         if ($line -match '\{([A-Za-z][A-Za-z0-9_]*)\}') { throw "The action '$_' needs a value for {$($Matches[1])}: pass Values @('$($Matches[1])=...')." }
         $line
@@ -201,9 +206,19 @@ function Invoke-VMUseDesktopActions {
         $verb, $rest = $Action -split '\s+', 2
         $words = @(if ($rest) { $rest -split '\s+' })
         switch ($verb.ToLowerInvariant()) {
+            'step' {
+                if (!$Evidence -or !$rest) { throw 'A step needs evidence and a label.' }
+                Add-VMUseEvidence $Evidence 'step' $rest '' '' $null
+            }
+            'check' {
+                if (!$Evidence -or !$rest) { throw 'A check needs evidence and an expectation.' }
+                $file=Save-VMUseScreenshot -VM $VM -Path (& $shotPath "check-$index")
+                Add-VMUseEvidence $Evidence 'check' $rest 'See screenshot' 'REVIEW' $file
+            }
             'shot' {
                 if ($rest -notmatch '^[A-Za-z0-9._-]+$') { throw "Action ${Label}: a screenshot name has letters, digits, dot, hyphen and underscore only." }
                 $file = Save-VMUseScreenshot -VM $VM -Path (& $shotPath $rest)
+                Add-VMUseEvidence $Evidence 'shot' '' '' '' $file
                 Write-Host "$Label shot $($file.FullName)"
             }
             'wait' { Start-Sleep -Milliseconds ([int]([double]$rest * 1000)); Write-Host "$Label wait $rest" }
@@ -215,6 +230,10 @@ function Invoke-VMUseDesktopActions {
                     if ($found.Index -ge 0) { break }
                     Start-Sleep -Milliseconds 700
                 } while (((Get-Date) - $started).TotalSeconds -lt $seconds)
+                if ($Evidence) {
+                    $result=if ($found.Index -ge 0) { 'PASS' } else { 'FAIL' }
+                    Add-VMUseEvidence $Evidence 'waitfor' $rest ($found.Seen -join ', ') $result $null
+                }
                 if ($found.Index -lt 0) { throw "Action ${Label}: after $seconds s the screen is not as expected: $($found.Seen -join '; ')." }
                 Write-Host ("{0} waitfor: state {1} after {2:N1} s" -f $Label, ($found.Index + 1), ((Get-Date) - $started).TotalSeconds)
             }
@@ -267,7 +286,7 @@ function Invoke-VMUseDesktopActions {
             default { throw "Action ${Label}: '$verb' is not an action. See the top of Invoke-VMDesktop.ps1." }
         }
         # Give the guest a moment to react before the next input.
-        if ($verb -notin 'shot', 'wait', 'waitfor', 'if', 'also', 'pixel') { Start-Sleep -Milliseconds 400 }
+        if ($verb -notin 'step', 'check', 'shot', 'wait', 'waitfor', 'if', 'also', 'pixel') { Start-Sleep -Milliseconds 400 }
     }
     $index = 0
     foreach ($action in $actions) { $index++; & $run $action "$index" }

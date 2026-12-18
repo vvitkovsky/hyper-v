@@ -5,6 +5,7 @@
 #   -Name <vm>                    park it now
 #   -Name <vm> -AfterMinutes 10   park it when it has gone unused for 10 minutes
 #   -Name <vm> -Cancel            cancel pending parking; the VM keeps running
+#   -Name <vm> -HoldMinutes 60 -Reason 'soak test'   park at expiry unless used
 #   -ShutDown                     shut Windows down instead of saving the state
 #
 # A VM with a share of the host's GPU (Set-VMGpu.ps1) is always shut down:
@@ -12,14 +13,17 @@
 #
 # Run through Invoke-Elevated.ps1. -VMId and -Scheduled are used by the
 # scheduled task that Register-VMUsePark creates.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Timer')]
 param(
     [string]$Name,
     [guid]$VMId,
-    [ValidateRange(0,1440)][int]$AfterMinutes = 0,
-    [switch]$ShutDown,
-    [switch]$Cancel,
-    [switch]$Scheduled
+    [Parameter(ParameterSetName='Timer')][ValidateRange(0,1440)][int]$AfterMinutes = 0,
+    [Parameter(ParameterSetName='Timer')][switch]$ShutDown,
+    [Parameter(ParameterSetName='Cancel',Mandatory)][switch]$Cancel,
+    [Parameter(ParameterSetName='Timer')][switch]$Scheduled,
+    [Parameter(ParameterSetName='Hold',Mandatory)][ValidateRange(1,1440)][int]$HoldMinutes,
+    [Parameter(ParameterSetName='Hold',Mandatory)][Parameter(ParameterSetName='Cancel')]
+    [ValidatePattern('\A[^\r\n]{1,160}\z')][string]$Reason
 )
 $ErrorActionPreference='Stop'
 $exitCode=1
@@ -31,6 +35,9 @@ function Write-Park([string]$Message) {
 }
 try {
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
+    if ($Scheduled -and (![Security.Principal.WindowsIdentity]::GetCurrent().IsSystem -or !$VMId)) {
+        throw 'Scheduled mode is reserved for the SYSTEM task.'
+    }
     if ($VMId -and $VMId -ne [guid]::Empty) {
         $vm=Get-VM -Id $VMId -ErrorAction SilentlyContinue
         if (-not $vm) {
@@ -41,22 +48,41 @@ try {
         }
     } elseif ($Name) { $vm=Get-VMUseVM $Name }
     else { throw 'Supply -Name.' }
-    if ($vm.Name -like '*Template*') { throw "'$($vm.Name)' is a template; templates are never parked." }
+    Assert-VMUseTest $vm
     if ($Scheduled) { $log=Join-Path $vm.ConfigurationLocation 'Park.log' }
+    if (!$Scheduled) { $vm=Lock-VMUseTest $vm }
 
-    if ($Cancel) {
-        if (Unregister-VMUsePark -VM $vm) { Write-Park "Parking of '$($vm.Name)' was cancelled; it stays $($vm.State)." }
+    if ($HoldMinutes) {
+        if ($vm.State -ne 'Running') { throw 'A timed hold requires a running VM.' }
+        $due=Register-VMUsePark -VM $vm -HoldMinutes $HoldMinutes -Reason $Reason -ReplaceHold
+        Write-Park ("'{0}' held for {1} minutes. Parking due {2:yyyy-MM-dd HH:mm} unless used." -f $vm.Name,$HoldMinutes,$due)
+    } elseif ($Cancel) {
+        if (Disable-VMUsePark $vm $Reason) { Write-Park "Parking of '$($vm.Name)' was cancelled; it stays $($vm.State)." }
         else { Write-Park "No parking was pending for '$($vm.Name)'; it is $($vm.State)." }
     } elseif ($AfterMinutes -gt 0 -and -not $Scheduled) {
-        $due=Register-VMUsePark -VM $vm -AfterMinutes $AfterMinutes -ShutDown:$ShutDown
+        $due=Register-VMUsePark -VM $vm -AfterMinutes $AfterMinutes -ShutDown:$ShutDown -ReplaceHold
         Write-Park ("'{0}' will be parked at {1:HH:mm} unless it is used before then." -f $vm.Name,$due)
-    } elseif (-not (Enter-VMUseLock $vm)) {
+    } elseif (-not (Enter-VMUseLock $vm -Maintenance:$Scheduled)) {
         # A script is working in the VM right now.
         if (-not $Scheduled) { throw "'$($vm.Name)' is in use by another script; it was not parked." }
         $again=if ($AfterMinutes -gt 0) { $AfterMinutes } else { 10 }
-        $due=Register-VMUsePark -VM $vm -AfterMinutes $again -ShutDown:$ShutDown
-        Write-Park ("'{0}' is in use; parking postponed to {1:HH:mm}." -f $vm.Name,$due)
+        $due=Register-VMUsePark -VM $vm -AfterMinutes $again -ShutDown:$ShutDown -Postpone
+        if ($due) { Write-Park ("'{0}' is in use; parking postponed to {1:HH:mm}." -f $vm.Name,$due) }
     } else {
+        $vm=Get-VM -Id $vm.Id
+        $policy=Read-VMUseState $vm
+        if ($Scheduled -and ($policy.Mode -eq 'Keep' -or $policy.Due -gt [datetime]::UtcNow.AddSeconds(1).Ticks)) {
+            Write-Park 'Ignoring superseded parking request.'
+            exit 0
+        }
+        if ($Scheduled -and (Test-Path -LiteralPath (Get-VMUseNetworkPath $vm))) {
+            $cut=[IO.File]::ReadAllText((Get-VMUseNetworkPath $vm)) | ConvertFrom-Json
+            if ($cut.Until -gt [datetime]::UtcNow.Ticks) {
+                $due=Register-VMUsePark -VM $vm -AfterMinutes 10 -ShutDown:$ShutDown -Postpone
+                Write-Park "Network test in progress. Parking postponed to $due."
+                exit 0
+            }
+        }
         $state=[string]$vm.State
         $gpu=Test-VMUseGpu $vm
         if ($state -notin @('Running','Paused')) { Write-Park "'$($vm.Name)' is $state; nothing to park." }
@@ -79,6 +105,8 @@ try {
             if ((Get-VM -Id $vm.Id).State -ne 'Saved') { throw "'$($vm.Name)' is $((Get-VM -Id $vm.Id).State) after saving its state." }
             Write-Park "'$($vm.Name)' was parked: its state is saved. Start-VMUseVM resumes it."
         }
+        $policy.Mode='Unmanaged'; $policy.Due=0L; $policy.Until=0L; $policy.Reason=''
+        Write-VMUseState $vm $policy
         # The one-time task has done its work; without -Scheduled this cancels a pending one.
         try { $null=Unregister-VMUsePark -VM $vm } catch { Write-Park "The parking task could not be removed: $($_.Exception.Message)" }
     }

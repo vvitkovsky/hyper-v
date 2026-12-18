@@ -14,13 +14,11 @@ param(
 $ErrorActionPreference='Stop'
 $exitCode=1
 try {
-    # Loading the Hyper-V module under -WhatIf prints a "What if" line for
-    # each alias it defines; load it first without.
-    $whatIf=$WhatIfPreference; $WhatIfPreference=$false
-    Import-Module Hyper-V -ErrorAction Stop
-    $WhatIfPreference=$whatIf
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
     $vm=Get-VMUseVM $Name
+    if (!(Enter-VMUseLock $vm)) { throw "Cannot delete '$Name' while another script is using it." }
+    $vm=Get-VM -Id $vm.Id
+    Assert-VMUseNetworkRestored $vm
     if (@(Get-VMUpdateInstallations -BaseDirectory $VMTemplateBase | Where-Object VMId -EQ $vm.Id).Count) { throw "'$Name' is a registered template with nightly updates; this script never deletes templates." }
     if ($vm.Name -like '*Template*' -and -not $FormerTemplate) { throw "'$Name' has ""Template"" in its name, so it is a template; this script never deletes templates." }
     if ($FormerTemplate -and $vm.Name -notlike '*Template*') { throw "-FormerTemplate is for a VM with ""Template"" in its name; '$Name' is deleted without it." }

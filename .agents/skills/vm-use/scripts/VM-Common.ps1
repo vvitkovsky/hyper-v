@@ -113,7 +113,7 @@ function Get-VMCacheFolder {
 # ---- Per-VM lock -------------------------------------------------------------
 
 function Enter-VMUpdateMutex {
-    param([Parameter(Mandatory=$true)][guid]$VMId)
+    param([Parameter(Mandatory=$true)][guid]$VMId,[switch]$Network)
     # A VM keeps the same lock across source-folder moves and Windows sessions.
     $security = New-Object Security.AccessControl.MutexSecurity
     foreach ($sid in @(
@@ -125,6 +125,7 @@ function Enter-VMUpdateMutex {
     }
     $created = $false
     $name = "Global\HyperVNightlyUpdate-" + $VMId.ToString('D')
+    if ($Network) { $name+='-Network' }
     if ($PSVersionTable.PSVersion.Major -ge 6) {
         $mutex = [Threading.MutexAcl]::Create($false,$name,[ref]$created,$security)
     } else {

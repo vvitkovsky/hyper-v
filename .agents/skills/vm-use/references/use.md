@@ -114,14 +114,14 @@ to be open.
   cancelled, nothing to park, no parking was pending); exit 1 and
   `PARK FAILED: <reason>`, for example when another script is using the VM.
 
-- Only disable parking when the user explicitly asks to keep this VM
+- For a bounded test use a [timed hold](management.md#parking). Only
+  disable parking when the user explicitly asks to keep this VM
   running. For a running VM, use `Park-TestVM.ps1` with `Cancel=$true`.
   For a saved or stopped VM, use `Start-VMUseVM -VM $vm -NoPark`.
   Then check that the overview shows it Running with no parking time, and
   say so. Pass `NoPark=$true` to later calls that support it while the
-  request applies. If a script such as `Copy-VMSCameraClip.ps1`,
-  `Test-VMSRecording.ps1` or an installer rearms parking during this time,
-  cancel it again afterwards.
+  request applies. A normal start refuses to override an indefinite hold.
+  For scripts without `NoPark`, agree on a timed hold or release first.
 - When the user releases a running VM, rearm parking with `AfterMinutes=10` as
   shown above. Closing the session never restores a cancelled timer.
 - Report the final state and parking time, or that parking was cancelled. The

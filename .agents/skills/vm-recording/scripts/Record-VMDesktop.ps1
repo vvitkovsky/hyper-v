@@ -35,6 +35,7 @@ param(
     [ValidateRange(1,30)][int]$FramesPerSecond = 8,
     [switch]$Gif,
     [switch]$WebP,
+    [switch]$Evidence,
     [switch]$NoPark
 )
 $ErrorActionPreference='Stop'
@@ -53,6 +54,13 @@ try {
     if ([IO.Path]::GetExtension($video) -ne '.mp4') { throw 'Choose an .mp4 file for the recording.' }
     if (-not (Test-Path -LiteralPath $folder -PathType Container)) { throw "The folder of the recording does not exist: $folder" }
     if (Test-Path -LiteralPath $video) { throw "File already exists: $video. Use a new name for each recording." }
+    $annotations=@{}
+    if ($Evidence) {
+        if (!$ActionsPath) { throw 'Evidence requires an actions file.' }
+        $annotations.EvidenceName=[IO.Path]::GetFileNameWithoutExtension($video)
+        if ($annotations.EvidenceName -notmatch '\A[A-Za-z0-9_.-]+\z') { throw 'Choose a simple video name for evidence.' }
+        $null=New-VMUseEvidence (Join-Path $folder $annotations.EvidenceName) ([datetime]::UtcNow)
+    }
     $null=Get-VMRecordingTool ffmpeg
     $null=Get-VMRecordingTool ffprobe
     if (-not $Seconds) { $Seconds=900 }
@@ -69,11 +77,12 @@ try {
         Start-Sleep -Milliseconds 200
     }
     Write-Host "Recording $Name to $video..."
+    if ($Evidence) { $annotations.EvidenceStart=[datetime]::UtcNow }
 
     $actionsFailed=$false
     if ($ActionsPath) {
         Start-Sleep -Milliseconds ([int]($HoldSeconds*1000))
-        & (Get-VMSkillScript vm-use Invoke-VMDesktop.ps1) -Name $Name -ActionsPath $ActionsPath -Folder $folder -Values $Values -NoPark:$NoPark
+        & (Get-VMSkillScript vm-use Invoke-VMDesktop.ps1) -Name $Name -ActionsPath $ActionsPath -Folder $folder -Values $Values -NoPark:$NoPark @annotations
         $actionsFailed=($LASTEXITCODE -ne 0)
         Start-Sleep -Milliseconds ([int]($HoldSeconds*1000))
         [IO.File]::WriteAllText($stopFile,'')

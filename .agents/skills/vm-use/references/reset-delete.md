@@ -3,7 +3,15 @@
 Both throw work away and neither can be undone. Each needs the user's explicit
 go for that VM.
 
-## Reset to the checkpoint
+## Named checkpoints
+
+Use [Checkpoint-TestVM.ps1](management.md#checkpoints) for listing and creation.
+To restore a named checkpoint, pass `CheckpointName` in both calls below.
+Verify the selected name, timestamp and disk chains. The restore can roll
+back all included disks and the VM may come back running. Parking is
+armed for a running restore unless the user requested indefinite use.
+
+## Reset to the clean checkpoint
 
 Restoring throws away everything done in the VM since the checkpoint. **For a
 VM with VMS that includes VMS itself** and the license file inside the VM: the

@@ -49,17 +49,21 @@ param(
     [Parameter(Mandatory=$true)][string]$ActionsPath,
     [Parameter(Mandatory=$true)][string]$Folder,
     [string[]]$Values=@(),
-    [switch]$NoPark
+    [switch]$NoPark,
+    [ValidatePattern('\A[A-Za-z0-9_.-]+\z')][string]$EvidenceName,
+    [datetime]$EvidenceStart=[datetime]::UtcNow
 )
 $ErrorActionPreference='Stop'
 $exitCode=1
 $vm=$null
+$evidence=$null
 try {
     . (Join-Path $PSScriptRoot 'VM-Use.ps1')
     if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "The screenshot folder does not exist: $Folder" }
     $lines=[IO.File]::ReadAllLines((Resolve-Path -LiteralPath $ActionsPath).ProviderPath)
+    if ($EvidenceName) { $evidence=New-VMUseEvidence (Join-Path $Folder $EvidenceName) $EvidenceStart }
     $vm=Start-VMUseVM -VM (Get-VMUseVM $Name) -NoPark:$NoPark
-    Invoke-VMUseDesktopActions -VM $vm -Lines $lines -Folder $Folder -Values $Values
+    Invoke-VMUseDesktopActions -VM $vm -Lines $lines -Folder $Folder -Values $Values -Evidence $evidence
     if ($NoPark) { Write-Host 'DESKTOP ACTIONS DONE. The VM stays running; parking is not armed.' }
     else { Write-Host "DESKTOP ACTIONS DONE. The VM parks at $((Register-VMUsePark -VM $vm).ToString('HH:mm')) unless used." }
     $exitCode=0
@@ -67,5 +71,11 @@ try {
     Write-Host "DESKTOP ACTIONS FAILED: $($_.Exception.Message)"
     $file=if (Get-Command Save-VMUseFailureShot -ErrorAction SilentlyContinue) { Save-VMUseFailureShot -VM $vm -Folder $Folder }
     if ($file) { Write-Host "Screen at the failure: $($file.FullName)" }
+    if ($evidence) { Add-VMUseEvidence $evidence 'failure' 'Actions complete' 'Stopped' 'FAIL' $file }
+} finally {
+    if ($evidence) {
+        try { Save-VMUseEvidence $evidence ($exitCode -eq 0) }
+        catch { Write-Host "EVIDENCE FAILED: $($_.Exception.Message)"; $exitCode=1 }
+    }
 }
 exit $exitCode

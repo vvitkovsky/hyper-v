@@ -43,6 +43,16 @@ prompt:
 | `Width`, `FramesPerSecond` | default at most 800 pixels wide, 8 frames per second. The aspect ratio is kept |
 | `Gif`, `WebP` | also write an animated GIF or WebP beside the MP4, on the same timeline |
 | `NoPark` | keep the VM running afterwards |
+| `Evidence` | with `ActionsPath`, write a timestamped Markdown report and JSON timeline alongside the MP4 |
+
+For annotated evidence, set `Evidence=$true`, use a fresh video file name
+with letters, digits, dot, underscore or hyphen, and add
+[steps and checks](../vm-use/references/desktop.md#evidence) to the action
+file. For `demo.mp4`, read `demo.report.md` and `demo.timeline.json`.
+Offsets start when the wrapper observes the first frame and are approximate.
+Check the video's duration before citing a timestamp. A time limit can
+end the clip before the last action. Review screenshots and video for
+sensitive data before sharing. Keep evidence local unless asked to publish.
 
 Put `wait` lines between actions so each step can be followed, and a last
 `wait` long enough for the result to appear. Take click positions from a

@@ -1,3 +1,23 @@
+Local VM management, health checks and test evidence - 2026-12-18.
+
+- Parsed all 54 skill scripts with Windows PowerShell 5.1. Checked the
+  installed Hyper-V cmdlet parameters for adapters, switches, snapshots,
+  integration services and virtual disks.
+- Ran scripts\tests\Test-LocalManagement.ps1 under Windows PowerShell 5.1.
+  51 offline checks passed using fake Hyper-V, scheduler, guest and encoder
+  operations. Covered ownership and lock refusals, parking failures and
+  holds, targeted repair, health and no-wake behavior, checkpoint guards
+  and restore, reconnect scheduling, rollback and conflicting changes,
+  successful and failed desktop evidence and recording timelines.
+- Live read-only Show-VMs.ps1 via Invoke-Elevated.ps1 displayed VM state,
+  work key, parking history, deadlines and resources. A concurrent setup
+  exposed a Windows PowerShell 5.1 null backup path error on repeated
+  state writes. Fixed the replacement call and checked repeated writes
+  offline. Subsequent logs showed console readiness and a parking deadline.
+- No live changes for validation. Did not exercise new checkpoint, network,
+  hold, retry or repair operations on real VMs, run the guest health probe
+  live, encode a video or run the VMS installers.
+
 vm-use parking guidance - 2026-12-18.
 
 - Checked the cancellation and postponement paths in VM-Use.ps1 and

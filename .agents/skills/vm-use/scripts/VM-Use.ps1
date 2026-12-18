@@ -6,10 +6,20 @@
 # It also loads the helpers the other vm-* skills share: VM-Common.ps1
 # (settings, Invoke-VMGuestCommand, Wait-VMGuest), the secrets file
 # (Get-VMSecret), the template registrations and the template copy functions.
-Import-Module Hyper-V
-Add-Type -AssemblyName System.Security
+# Load aliases even in a fresh -WhatIf process. Restore the caller's setting
+# before any VM operations.
+$originalVMWhatIf=$WhatIfPreference
+try {
+    $WhatIfPreference=$false
+    Import-Module Hyper-V -ErrorAction Stop
+    Add-Type -AssemblyName System.Security
+} finally { $WhatIfPreference=$originalVMWhatIf }
 . (Join-Path $PSScriptRoot 'VM-Common.ps1')
 . (Join-Path $VMUseScripts 'VM-Desktop.ps1')
+. (Join-Path $VMUseScripts 'VM-Lifecycle.ps1')
+. (Join-Path $VMUseScripts 'VM-Diagnostics.ps1')
+. (Join-Path $VMUseScripts 'VM-Network.ps1')
+. (Join-Path $VMUseScripts 'VM-Evidence.ps1')
 # Its .state folder holds one folder per registered template.
 $VMTemplateBase=Join-Path $VMSkills 'vm-create-template'
 . (Get-VMSkillScript vm-secrets VM-Secrets.ps1)
@@ -21,6 +31,7 @@ function Get-VMUseVM {
     param([Parameter(Mandatory=$true)][string]$Name)
     $found=@(Get-VM | Where-Object Name -EQ $Name)
     if ($found.Count -ne 1) { throw "Expected exactly one VM named '$Name'; found $($found.Count)." }
+    Assert-VMUseOwner $found[0] (Read-VMUseState $found[0])
     $found[0]
 }
 
@@ -212,19 +223,50 @@ function Get-VMUsePark {
 function Register-VMUsePark {
     # Parks the VM once it has gone unused for AfterMinutes. Calling it again
     # restarts the countdown. Returns the time parking is due.
-    param([Parameter(Mandatory=$true)]$VM,[ValidateRange(1,1440)][int]$AfterMinutes=10,[switch]$ShutDown)
+    param([Parameter(Mandatory=$true)]$VM,[ValidateRange(1,1440)][int]$AfterMinutes=10,[switch]$ShutDown,
+        [ValidateRange(1,1440)][int]$HoldMinutes,[string]$Reason,[switch]$ReplaceHold,[switch]$Postpone)
     $current=Get-VM -Id $VM.Id
     if ($current.Name -like '*Template*') { throw "'$($current.Name)' is a template; templates are never parked." }
+    if ($Postpone) {
+        $state=Read-VMUseState $current
+        if ($state.Mode -eq 'Keep') { return }
+        # A concurrent user action may already have registered a newer timer.
+        if ($state.Due -gt [datetime]::UtcNow.AddSeconds(1).Ticks) { return (Get-VMUseLocalTime $state.Due) }
+    } else {
+        $current=Lock-VMUseTest $current
+        $state=Read-VMUseState $current
+        if ($state.Mode -eq 'Keep' -and !$ReplaceHold) { throw 'Parking is disabled by request. Release with Park-TestVM.ps1 -AfterMinutes 10 first.' }
+        if ($HoldMinutes) {
+            if ([string]::IsNullOrWhiteSpace($Reason)) { throw 'Give a reason for the hold.' }
+            $state.Mode='Hold'; $state.Reason=$Reason
+            $state.Until=[datetime]::UtcNow.AddMinutes($HoldMinutes).Ticks
+        }
+        $state.LastUse=[datetime]::UtcNow.Ticks
+        $state.Shutdown=[bool]$ShutDown
+    }
+    $due=Get-VMUseSchedule $state (Get-Date) $AfterMinutes -ReplaceHold:($ReplaceHold -and !$HoldMinutes)
+    if ($HoldMinutes) {
+        $due=Get-VMUseLocalTime $state.Until
+        $state.Due=$state.Until
+    }
     $script=Join-Path $VMUseScripts 'Park-TestVM.ps1'
     $arguments="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$script`" -VMId $(([guid]$current.Id).ToString('D')) -AfterMinutes $AfterMinutes -Scheduled"
     if ($ShutDown) { $arguments+=' -ShutDown' }
-    $due=(Get-Date).AddMinutes($AfterMinutes)
     $action=New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $arguments -WorkingDirectory $VMUseScripts
     $trigger=New-ScheduledTaskTrigger -Once -At $due
     $principal=New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
     $description="Park test VM '$($current.Name)' when it has not been used for $AfterMinutes minutes: $(if ($ShutDown -or (Test-VMUseGpu $current)) { 'shut Windows down' } else { 'save its state' }). Registered by the vm-use skill; postponed while a script is using the VM."
-    Register-ScheduledTask -TaskName (Get-VMUseParkTaskName $current) -Description $description -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    try {
+        Register-ScheduledTask -TaskName (Get-VMUseParkTaskName $current) -Description $description -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
+    } catch {
+        # A first arm that failed must be distinguishable from a VM we never managed.
+        if (!$Postpone -and $state.Mode -eq 'Auto' -and (Read-VMUseState $current).Mode -eq 'Unmanaged') {
+            Write-VMUseState $current $state
+        }
+        throw
+    }
+    if (!$Postpone) { Write-VMUseState $current $state }
     $due
 }
 
@@ -240,12 +282,15 @@ function Unregister-VMUsePark {
 function Enter-VMUseLock {
     # Marks the VM as in use by this process until the process ends. Parking
     # that falls due meanwhile is postponed. Returns whether the mark is held.
-    param([Parameter(Mandatory=$true)]$VM)
+    param([Parameter(Mandatory=$true)]$VM,[switch]$Maintenance)
     if (-not $global:VMUseLocks) { $global:VMUseLocks=@{} }
     $key=([guid]$VM.Id).ToString('D')
-    if ($global:VMUseLocks.ContainsKey($key)) { return $true }
-    try { $global:VMUseLocks[$key]=Enter-VMUpdateMutex -VMId $VM.Id; $true }
-    catch { $false }
+    if (!$global:VMUseLocks.ContainsKey($key)) {
+        try { $global:VMUseLocks[$key]=Enter-VMUpdateMutex -VMId $VM.Id }
+        catch { return $false }
+    }
+    if (!$Maintenance) { Assert-VMUseOwner $VM (Read-VMUseState $VM) }
+    $true
 }
 
 function Start-VMUseVM {
@@ -257,7 +302,11 @@ function Start-VMUseVM {
     param([Parameter(Mandatory=$true)]$VM,[ValidateRange(1,1440)][int]$ParkAfterMinutes=10,[switch]$NoPark,[int]$TimeoutMinutes=10)
     $current=Get-VM -Id $VM.Id
     if ($current.Name -like '*Template*') { throw "'$($current.Name)' is a template; templates are never started for use." }
-    if (-not (Enter-VMUseLock $current)) { Write-Warning "Another script is using '$($current.Name)' right now." }
+    $current=Lock-VMUseTest $current
+    if (!$NoPark -and (Read-VMUseState $current).Mode -eq 'Keep') {
+        throw 'This VM is kept running by request. Use -NoPark or release it with Park-TestVM.ps1 -AfterMinutes 10.'
+    }
+    if ($current.State -in 'Off','Saved') { Show-VMUseCapacity $current $current.ConfigurationLocation }
     switch ([string]$current.State) {
         'Running' { }
         'Paused' { Resume-VM -VM $current }
@@ -265,7 +314,7 @@ function Start-VMUseVM {
         'Saved' { Start-VM -VM $current }
         default { throw "VM '$($current.Name)' is $($current.State); it can be used when it is Running, Off, Saved or Paused." }
     }
-    if ($NoPark) { $null=Unregister-VMUsePark -VM $current } else { $null=Register-VMUsePark -VM $current -AfterMinutes $ParkAfterMinutes }
+    if ($NoPark) { $null=Disable-VMUsePark $current } else { $null=Register-VMUsePark -VM $current -AfterMinutes $ParkAfterMinutes }
     $deadline=(Get-Date).AddMinutes($TimeoutMinutes)
     while ((Get-VM -Id $current.Id).Heartbeat -notlike 'Ok*') {
         if ((Get-Date) -ge $deadline) { Write-Warning "Windows in '$($current.Name)' did not report a heartbeat within $TimeoutMinutes minutes."; break }

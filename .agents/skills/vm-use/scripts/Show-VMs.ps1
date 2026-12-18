@@ -1,9 +1,9 @@
 #Requires -Version 5.1
 # Read-only overview for planning a new VM: the templates that can be copied,
-# every other VM on this host and the free space. Changes nothing.
+# every other VM on this host and the free space. Only -RepairParking makes changes.
 # Run through Invoke-Elevated.ps1.
 [CmdletBinding()]
-param()
+param([string[]]$RepairParking=@())
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'VM-Use.ps1')
 
@@ -29,16 +29,44 @@ Write-Host ''
 Write-Host 'OTHER VMS'
 $others=@(Get-VM | Where-Object { $_.Id -notin @($templates | ForEach-Object Id) } | Sort-Object Name)
 if (-not $others.Count) { Write-Host '  none' }
+$gpuCount=0
+$repairFailed=$false
+foreach ($requested in $RepairParking) {
+    if (@($others | Where-Object Name -EQ $requested).Count -ne 1) { throw "Expected one test VM named '$requested'." }
+}
 foreach ($vm in $others) {
     $checkpoints=(@(Get-VMSnapshot -VM $vm | ForEach-Object Name) -join ', ')
     $macs=(@(Get-VMNetworkAdapter -VM $vm | ForEach-Object { "$($_.MacAddress)$(if (-not $_.DynamicMacAddressEnabled) { ' static' })" }) -join ', ')
     $state=[string]$vm.State
     if ($state -eq 'Saved') { $state='Saved (parked)' }
-    $due=Get-VMUsePark -VM $vm
-    if ($due) { $state+=", parks at $($due.ToString('HH:mm')) unless used" }
     Write-Host ("  {0}" -f $vm.Name)
+    try {
+        $status=Get-VMUseParkingStatus $vm
+        if ($vm.Name -in $RepairParking -and $status.Problem) {
+            $repaired=Repair-VMUseParking $vm
+            if ($repaired) { Write-Host "      repaired $($status.Problem), next run $repaired" }
+            $status=Get-VMUseParkingStatus $vm
+            if ($status.Problem) { $repairFailed=$true }
+        }
+        if ($status.Next) { $state+=", parks at $($status.Next.ToString('HH:mm')) unless used" }
+        $policy=$status.State
+        if ($policy.Work) { Write-Host "      work $($policy.Work)" }
+        if ($policy.LastUse) { Write-Host "      last use $(Get-VMUseLocalTime $policy.LastUse)" }
+        if ($status.Held) {
+            $until=Get-VMUseLocalTime $policy.Until
+            Write-Host "      hold until $until ($([math]::Ceiling(($until-(Get-Date)).TotalMinutes)) min): $($policy.Reason)"
+        }
+        if ($policy.Mode -eq 'Keep') { Write-Host "      intentionally unarmed: $($policy.Reason)" }
+        if ($status.Problem) { Write-Warning "$($vm.Name): $($status.Problem)" }
+        if ($status.LastResult) { Write-Host "      last parking log: $($status.LastResult)" }
+    } catch {
+        Write-Warning "Parking status for '$($vm.Name)': $($_.Exception.Message)"
+        if ($vm.Name -in $RepairParking) { $repairFailed=$true }
+    }
+    Write-Host ("      RAM {0:N1} GB assigned, {1:N1} GB startup" -f ($vm.MemoryAssigned/1GB),($vm.MemoryStartup/1GB))
     Write-Host ("      state {0}, checkpoints: {1}, {2} GB on disk, MAC {3}" -f $state,$(if ($checkpoints) { $checkpoints } else { 'none' }),[math]::Round((Get-VMUseDiskBytes $vm)/1GB,1),$macs)
-    if (Test-VMUseGpu $vm) { Write-Host "      has a share of the host's GPU: parking shuts it down, no checkpoints" }
+    if (Test-VMUseGpu $vm) { $gpuCount++; Write-Host "      has a share of the host's GPU: parking shuts it down, no checkpoints" }
+    if (Test-Path -LiteralPath (Get-VMUseNetworkPath $vm)) { Write-Warning 'Network recovery pending. Check Set-VMTestNetwork.ps1 -Restore.' }
     Write-Host ("      folder {0}, id {1}" -f $vm.ConfigurationLocation,$vm.Id)
 }
 
@@ -48,6 +76,7 @@ foreach ($drive in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq
     Write-Host ("  {0} {1:N1} GB free of {2:N1} GB" -f $drive.Name,($drive.AvailableFreeSpace/1GB),($drive.TotalSize/1GB))
 }
 $memory=Get-CimInstance Win32_OperatingSystem
+Write-Host "  Test VMs with a GPU partition: $gpuCount"
 Write-Host ("  Host memory: {0:N1} GB free of {1:N1} GB" -f ($memory.FreePhysicalMemory/1MB),($memory.TotalVisibleMemorySize/1MB))
 
 Write-Host ''
@@ -60,4 +89,5 @@ Write-Host 'SAVED ACCOUNTS (vm-secrets; names and user names, no passwords)'
 $secrets=@(Get-VMSecretList)
 if (-not $secrets.Count) { Write-Host '  none: have the user save vm-default with vm-secrets\scripts\Set-VMSecret.ps1' }
 foreach ($secret in $secrets) { Write-Host ("  {0,-34} user {1}" -f $secret.Name,$secret.UserName) }
+if ($repairFailed) { Write-Host 'PARKING REPAIR INCOMPLETE'; exit 1 }
 exit 0
