@@ -184,7 +184,8 @@ File, Settings, tab **Video**, tick `Use custom decoding settings`, choose
 `Nvidia` for H.264 (and H.265), drag `How many streams are decoded with the
 display hardware` to 100%. The Save button is below a 1024x768 screen on that
 tab: switch to the tab General first, nothing is lost. `Nvidia` cannot be
-chosen when Spotter found no NVIDIA GPU at its start.
+chosen when Spotter found no NVIDIA GPU at its start. In a VM with an Intel
+GPU do not expect `Intel` to decode on it: see Quick Sync in `gpu.md`.
 
 To see which decoder is used, tick `Show codec` on the tab Display: the
 picture then says `H.264 Nvidia HW`, or `H.264 CoreAVC SW` for software. The

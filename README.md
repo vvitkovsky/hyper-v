@@ -88,9 +88,10 @@ other's scripts, so they are installed as a set.
   a selected checkpoint and `Remove-TestVM.ps1` deletes the VM. Each
   requires the user's request for that VM.
 - **The host's GPU.** `Set-VMGpu.ps1` gives one test VM a share of the host's
-  NVIDIA GPU and copies the host's driver files into it; run it again after a
-  host driver update. Hyper-V cannot save the state of such a VM or make
-  checkpoints of it, so parking shuts it down, and templates never get one.
+  NVIDIA or Intel GPU and copies the host's driver files into it; run it
+  again after a host driver update. Hyper-V cannot save the state of such a VM
+  or make checkpoints of it, so parking shuts it down, and templates never get
+  one.
 - **The nightly run** is skipped when the host is off or asleep without wake
   timers, and is not caught up in the daytime. `Show-VMs.ps1` shows each
   template's last run. When Windows refuses to commit installed updates

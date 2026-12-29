@@ -1,3 +1,34 @@
+Intel GPUs in Set-VMGpu.ps1 - 2026-12-29.
+
+- New parameter Gpu (Nvidia or Intel) and Gpu-Probe.cs, which opens the GPU
+  with Direct3D 11 in the guest and asks for its H.264 and H.265 decoders.
+  The host's GPU is matched to a display device: Get-VMHostPartitionableGpu
+  also lists Intel's NPU (AI Boost), with the same vendor ID.
+- Checked live on a Windows 11 host (build 26300) with an Intel Arc Pro 140T
+  (driver 32.0.101.8804) and an NVIDIA RTX PRO 500 (597.34), in a Windows 11
+  copy of the same build: Intel added; guest driver files made to differ and
+  an old folder added, run without Gpu (stays Intel, detached, replaced, old
+  folder gone); changed to NVIDIA (nvidia-smi answers); run again (nothing
+  copied); changed back to Intel (nothing copied); Remove (memory settings
+  back). No files left over, copied files not writable by users.
+- Decoding in the guest with legacy's Tools\lib-ffmpeg\exe\ffmpeg.exe, 1080p:
+  D3D11 decoding of H.264 and H.265 works. Quick Sync failed until the
+  runtime (libmfx64-gen.dll) was in System32; then H.264 and H.265 decode on
+  the second Direct3D adapter, 100 of 100 frames identical to software, and
+  h264_qsv encodes. On the first adapter, ffmpeg's default, it fails (MFX
+  session -9): Direct3D lists the GPU twice, and Intel's runtime reports the
+  LUID of the second. Turning off the guest's Hyper-V Video device or setting
+  a Windows graphics preference for the program did not change that.
+- Test-LocalManagement.ps1: 51 offline checks passed.
+- The template came from another PC. Its virtual TPM could not be opened here
+  ("key protector could not be unwrapped"), so New-TestVM.ps1 made the copy
+  but could not start it. A new local key did not help; with the copy's TPM
+  turned off by hand it started. The template was then repaired the same way
+  by hand and its 'clean' checkpoint taken again; it is listed as ready to
+  copy, but was not started or copied since. No script was changed for this.
+- Not checked: VMS with an Intel GPU; a host without NVIDIA; Intel Arc cards;
+  32-bit programs; a real host driver update.
+
 Local VM management, health checks and test evidence - 2026-12-18.
 
 - Parsed all 54 skill scripts with Windows PowerShell 5.1. Checked the
