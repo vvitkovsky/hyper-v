@@ -119,7 +119,9 @@ Start with [the inventory and examples](.agents/skills/vm-use/references/managem
 New ticketed VMs remember their work key across sessions. Pass the same
 `-Work MS-1234` to `Invoke-Elevated.ps1` when resuming the task. Existing
 VMs can be assigned explicitly. The key helps coordinate work, and a
-per-VM lock prevents simultaneous operations.
+per-VM lock prevents simultaneous operations. Each wrapper invocation
+gets a unique log, even when two tasks start the same script together.
+Use a distinct path per run if overriding it with `-LogPath`.
 
 - Use `Show-VMs.ps1` for resources, owners, holds and parking history.
   Inventory is read-only by default. Scope `-RepairParking` to the test
