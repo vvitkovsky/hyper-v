@@ -1,3 +1,12 @@
+Independent wrapper logs - 2026-12-30.
+
+- Invoke-Elevated.ps1 reserves a unique default log per invocation.
+  An explicit LogPath still replaces the specified log.
+- Passed 54 offline management checks in PowerShell 7, including two
+  invocations with the same script and timestamp and an explicit path.
+  The Windows PowerShell 5.1 parser accepted the changed scripts.
+  Execution policy blocked the 5.1 run. No elevation or live VM tests.
+
 Intel GPUs in Set-VMGpu.ps1 - 2026-12-29.
 
 - New parameter Gpu (Nvidia or Intel) and Gpu-Probe.cs, which opens the GPU

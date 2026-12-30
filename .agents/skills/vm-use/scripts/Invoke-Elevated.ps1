@@ -90,12 +90,7 @@ $commands=@(foreach ($step in $Steps) {
     Get-StepCommand ([string]$step['ScriptPath']) $values
 })
 
-if (-not $LogPath) {
-    $LogPath=Join-Path (Join-Path ([IO.Path]::GetTempPath()) 'vm-use') ("{0}-{1:yyyyMMdd-HHmmss}.log" -f $commands[0].Name,(Get-Date))
-}
-$LogPath=[IO.Path]::GetFullPath($LogPath)
-New-Item -ItemType Directory -Path (Split-Path -Parent $LogPath) -Force | Out-Null
-[IO.File]::WriteAllText($LogPath,'')
+$LogPath=& (Join-Path $PSScriptRoot 'Initialize-VMUseLog.ps1') -Name $commands[0].Name -LogPath $LogPath
 
 # Runs in Windows PowerShell 5.1. Every output stream goes to the log line by
 # line, so the log can be followed while the script is still running. Lines are

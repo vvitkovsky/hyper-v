@@ -24,6 +24,19 @@ function Confirm-Refusal([scriptblock]$Run,[string]$Expected) {
 $oldWork=$global:VMUseWork
 $oldLocks=$global:VMUseLocks
 try {
+    # Same command and same clock tick, independent result lines.
+    $init=Join-Path $scripts 'Initialize-VMUseLog.ps1'
+    $paths=& {
+        function Get-Date { [datetime]'2026-12-30T12:00:00' }
+        1..2 | ForEach-Object { & $init -Name Show-VMs -Folder $dir }
+    }
+    Confirm-Case ($paths.Count -eq 2 -and $paths[0] -ne $paths[1]) 'unique default logs'
+    [IO.File]::AppendAllText($paths[0],'first')
+    [IO.File]::AppendAllText($paths[1],'second')
+    Confirm-Case ([IO.File]::ReadAllText($paths[0]) -eq 'first' -and [IO.File]::ReadAllText($paths[1]) -eq 'second') 'independent results'
+    $custom=& $init -Name Show-VMs -LogPath $paths[1]
+    Confirm-Case ($custom -eq $paths[1] -and !(Get-Item -LiteralPath $custom).Length) 'explicit log path'
+
     . "$scripts\VM-Use.ps1"
     # Run the actual entry points with our already loaded helpers and in-process fakes.
     Set-Content -LiteralPath "$dir\VM-Use.ps1" -Value '# Loaded by test' -Encoding Ascii

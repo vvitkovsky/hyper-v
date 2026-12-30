@@ -35,6 +35,8 @@ call, including calls to other skills. One key covers all steps. New ticket
 VMs use their ticket key by default. Check the overview first. Only use
 the recorded key when resuming that work. If it belongs to another task,
 stop and ask its owner. Respect busy refusals even on the same task.
+A work key identifies a task. If a parent workflow assigns VM turns,
+verify the current operator and turn before each call and after waits.
 
 ```powershell
 & '<skills>\vm-use\scripts\Invoke-Elevated.ps1' -ScriptPath '<script.ps1>' -Parameters @{ Name='...' }
@@ -50,7 +52,9 @@ many desktop steps, tell the user roughly how many to expect.
 - Several scripts in one call need one prompt and stop at the first failure:
   `-Steps @(@{ScriptPath='...';Parameters=@{...}}, @{ScriptPath='...'})`.
   Each step starts with a line `=== step N of M, <script> ===`.
-- The first output line is the log path. Run long work in the background and
+- The first line gives this invocation's unique log path. An explicit
+  `-LogPath` overwrites that file. Never share it between runs.
+  Run long work in the background and
   read that log. A run has ended when the log ends with the script's result
   line (the capitalised line each skill names), with `STOPPED: step N of M
   ...` or with `FAILED: <reason>`; otherwise it is still running, so do not
